@@ -1,0 +1,11 @@
+# Pipe-spacing presets. Values are placeholders -- set them after pilot runs
+# confirm each preset is playable and the levels are well separated.
+easy:
+  pipe_gap: null        # wider vertical opening
+  pipe_spacing: null    # farther apart horizontally
+medium:                 # reference condition
+  pipe_gap: null
+  pipe_spacing: null
+hard:
+  pipe_gap: null        # narrower vertical opening
+  pipe_spacing: null    # closer together horizontally
