@@ -177,15 +177,66 @@ def test_truncation_at_max_steps():
 def test_observation_is_normalised():
     env = FlappyEnv()
     traj, _ = run(env, lambda: lookahead_action(env), seed=0, max_pipes=10)
-    assert traj.dtype == np.float32
-    assert np.all(np.abs(traj) < 2.0)
+    assert traj.dtype == np.float32 and traj.shape[1] == FlappyEnv.OBS_DIM == 7
+    assert np.all(np.abs(traj) < 3.0)  # dx to the pipe after next can reach ~2.5 screen widths
     assert np.all((traj[:, 0] > 0) & (traj[:, 0] < 1))  # bird stays inside playfield while alive
     assert np.all(traj[:, 2] > -0.5)  # next pipe is never far behind the bird
+    assert np.all(traj[:, 5] > traj[:, 2])  # pipe after next is further ahead
 
 
-def test_presets_unset_raises():
+@pytest.mark.parametrize("diff", [EASYISH, HARDISH])
+def test_observation_features_match_raw_state(diff):
+    env = FlappyEnv(difficulty=diff)
+    g = env.game
+    height = g.floor_y - g.ceiling_y
+    obs, _ = env.reset(seed=5)
+    for _ in range(150):
+        nxt, after = [p for p in env.pipes if not p.cleared][:2]
+        # Room above + room below always equals the spare vertical space in the gap.
+        assert obs[3] + obs[4] == pytest.approx((diff.pipe_gap - g.bird_height) / height, abs=1e-5)
+        assert obs[2] == pytest.approx((nxt.x - g.bird_x) / g.screen_width, abs=1e-5)
+        assert obs[5] - obs[2] == pytest.approx(diff.pipe_spacing / g.screen_width, abs=1e-5)
+        assert obs[6] == pytest.approx((after.gap_center - env.bird_y) / height, abs=1e-5)
+        bird_inside_gap_rows = env.bird_y - g.bird_height / 2 >= nxt.gap_top and \
+            env.bird_y + g.bird_height / 2 <= nxt.gap_bottom
+        assert bird_inside_gap_rows == (obs[3] >= -1e-6 and obs[4] >= -1e-6)
+        obs, _, term, _, _ = env.step(lookahead_action(env))
+        if term:
+            break
+
+
+def test_presets_are_ordered_and_valid():
+    presets = load_presets()
+    assert list(presets) == ["easy", "medium", "hard"]
+    e, m, h = presets["easy"], presets["medium"], presets["hard"]
+    assert e.pipe_gap > m.pipe_gap > h.pipe_gap
+    assert e.pipe_spacing > m.pipe_spacing > h.pipe_spacing
+    for d in presets.values():
+        FlappyEnv(difficulty=d)  # raises if the preset does not fit the playfield
+
+
+def test_default_difficulty_is_medium_preset():
+    d = make_env(load_config()).difficulty
+    m = load_presets()["medium"]
+    assert (d.name, d.pipe_gap, d.pipe_spacing) == (m.name, m.pipe_gap, m.pipe_spacing)
+
+
+def test_presets_only_change_gap_and_spacing():
+    """Same seed under each preset: same physics, same gap-centre sequence, different gap/spacing."""
+    envs = {name: FlappyEnv() for name in load_presets()}
+    for name, d in load_presets().items():
+        envs[name].reset(seed=21, options={"difficulty": d})
+    first = [[p.gap_center for p in env.pipes] for env in envs.values()]
+    assert all(c == first[0] for c in first)
+    assert len({(e.game, e.rewards) for e in envs.values()}) == 1
+    assert len({(e.difficulty.pipe_gap, e.difficulty.pipe_spacing) for e in envs.values()}) == 3
+
+
+def test_unset_preset_values_raise(tmp_path):
+    path = tmp_path / "presets.yaml"
+    path.write_text("easy:\n  pipe_gap: null\n  pipe_spacing: 800\n")
     with pytest.raises(ValueError, match="unset"):
-        load_presets()  # placeholders until Phase 1
+        load_presets(path)
 
 
 def test_rgb_render_shape():

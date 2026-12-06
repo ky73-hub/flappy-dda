@@ -3,7 +3,7 @@
 Examples:
     python scripts/play.py
     python scripts/play.py --gap 250 --spacing 500
-    python scripts/play.py --preset hard     # once presets.yaml is filled in (Phase 1)
+    python scripts/play.py --preset hard
 """
 
 from __future__ import annotations

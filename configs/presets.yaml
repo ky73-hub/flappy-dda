@@ -1,11 +1,18 @@
-# Pipe-spacing presets. Values are placeholders -- set them after pilot runs
-# confirm each preset is playable and the levels are well separated.
+# Pipe-spacing presets (Phase 1, chosen 2026-12-06). Only these two values differ between levels.
+#   pipe_gap:     vertical opening between top and bottom pipe (px)
+#   pipe_spacing: horizontal distance between consecutive pipe centres (px)
+#
+# Evidence (scripts/check_presets.py, exhaustive oracle, 100 pipes x 30 seeds):
+#   all three winnable on 30/30 seeds; room-for-error (mean reachable states)
+#   Easy 12.8k > Medium 9.6k > Hard 6.5k.
+# Hard keeps 50 px of spacing above 500 px, the tightest spacing that was winnable on every
+# seed at a 260 px gap; at 450 px only half the seeds were winnable.
 easy:
-  pipe_gap: null        # wider vertical opening
-  pipe_spacing: null    # farther apart horizontally
-medium:                 # reference condition
-  pipe_gap: null
-  pipe_spacing: null
+  pipe_gap: 400       # wider vertical opening
+  pipe_spacing: 850   # farther apart horizontally
+medium:               # reference condition (= parent project's default: 300 px gap, 144 frames x 5 px)
+  pipe_gap: 300
+  pipe_spacing: 720
 hard:
-  pipe_gap: null        # narrower vertical opening
-  pipe_spacing: null    # closer together horizontally
+  pipe_gap: 260       # narrower vertical opening
+  pipe_spacing: 550   # closer together horizontally

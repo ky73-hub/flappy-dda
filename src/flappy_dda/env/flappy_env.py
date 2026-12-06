@@ -127,11 +127,17 @@ class Pipe:
 class FlappyEnv(gym.Env):
     """Two actions (0 = no-op, 1 = flap); episode terminates on any collision.
 
-    Observation (float32, 4 values):
-        0. bird y, normalised to the playfield (0 = ceiling, 1 = floor)
-        1. bird vertical velocity / VELOCITY_SCALE
-        2. horizontal distance from bird centre to next uncleared pipe centre / screen width
-        3. next pipe's gap centre, normalised to the playfield
+    Observation (float32, 7 values). Vertical quantities are divided by the playfield
+    height H, horizontal ones by the screen width W. "Next" is the first uncleared pipe;
+    "after next" is the one behind it.
+        0. bird y: (y - ceiling) / H, so 0 = ceiling and 1 = floor
+        1. bird vertical velocity / VELOCITY_SCALE (positive = falling)
+        2. dx to next pipe: (pipe centre x - bird x) / W
+        3. room above: (bird top - next gap top) / H, positive while below the gap's top edge
+        4. room below: (next gap bottom - bird bottom) / H, positive while above its bottom edge
+        5. dx to pipe after next / W
+        6. dy to the gap centre of the pipe after next: (centre - bird y) / H (positive = below)
+    Features 3 + 4 sum to (gap - bird height) / H, so the gap size is visible to the agent.
 
     ``info`` carries ``pipes_cleared``, ``steps``, ``collision`` (None, "pipe", "floor",
     "ceiling") and ``difficulty`` (preset name).
@@ -142,6 +148,7 @@ class FlappyEnv(gym.Env):
     # Keep at least this many uncleared pipes generated ahead of the bird, so the
     # observation always describes a real pipe (even if it is still off-screen).
     LOOKAHEAD_PIPES = 2
+    OBS_DIM = 7
 
     def __init__(
         self,
@@ -162,7 +169,7 @@ class FlappyEnv(gym.Env):
         self._renderer = None
 
         self.action_space = spaces.Discrete(2)
-        self.observation_space = spaces.Box(low=-5.0, high=5.0, shape=(4,), dtype=np.float32)
+        self.observation_space = spaces.Box(low=-5.0, high=5.0, shape=(self.OBS_DIM,), dtype=np.float32)
 
         self._episode_active = False
         self._reset_state()
@@ -203,11 +210,10 @@ class FlappyEnv(gym.Env):
         self.bird_vel += g.gravity
         self.bird_y += self.bird_vel
 
-        # Pipes scroll left; drop ones that have left the screen; keep lookahead filled.
+        # Pipes scroll left; drop ones that have left the screen.
         for p in self.pipes:
             p.x -= g.pipe_speed
         self.pipes = [p for p in self.pipes if p.x + g.pipe_width / 2 > 0]
-        self._ensure_pipes()
 
         self.collision = self._check_collision()
         terminated = self.collision is not None
@@ -216,6 +222,7 @@ class FlappyEnv(gym.Env):
         if not terminated:
             cleared_now = self._update_cleared()
             self.pipes_cleared += cleared_now
+        self._ensure_pipes()  # after clearing, so LOOKAHEAD_PIPES uncleared pipes always exist
 
         r = self.rewards
         if terminated:
@@ -330,14 +337,20 @@ class FlappyEnv(gym.Env):
 
     def _get_obs(self) -> np.ndarray:
         g = self.game
-        height = g.floor_y - g.ceiling_y
-        nxt = self._next_pipe()
+        height, width = g.floor_y - g.ceiling_y, g.screen_width
+        upcoming = [p for p in self.pipes if not p.cleared]
+        nxt, after = upcoming[0], upcoming[1]
+        bird_top = self.bird_y - g.bird_height / 2
+        bird_bottom = self.bird_y + g.bird_height / 2
         return np.array(
             [
                 (self.bird_y - g.ceiling_y) / height,
                 self.bird_vel / VELOCITY_SCALE,
-                (nxt.x - g.bird_x) / g.screen_width,
-                (nxt.gap_center - g.ceiling_y) / height,
+                (nxt.x - g.bird_x) / width,
+                (bird_top - nxt.gap_top) / height,
+                (nxt.gap_bottom - bird_bottom) / height,
+                (after.x - g.bird_x) / width,
+                (after.gap_center - self.bird_y) / height,
             ],
             dtype=np.float32,
         )

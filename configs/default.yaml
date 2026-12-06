@@ -26,9 +26,9 @@ rewards:                # parent code values (its README listed different ones);
   pipe_collision: -1.0
   boundary_collision: -5.0
 
-# Difficulty used when no preset is given. These are the parent's values:
+# Difficulty used when no preset is given: the Medium preset (configs/presets.yaml), which is the parent's default:
 # 300 px gap, and 144 frames between spawns x 5 px/frame = 720 px spacing.
 difficulty:
-  name: parent_default
+  name: medium
   pipe_gap: 300
   pipe_spacing: 720

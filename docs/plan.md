@@ -45,7 +45,7 @@ controller and a controlled three-way comparison.
 **Open:** Whether to follow the Gymnasium API or keep a thin custom interface. Whether rendering is in scope
 beyond debugging and demos.
 
-## Phase 1: Game and observations
+## Phase 1: Game and observations *(done on branch `phase-1`, see decision log)*
 
 **Goal:** A correct, seeded game whose difficulty is set only by (gap, spacing).
 
@@ -204,15 +204,58 @@ uses plain shapes and is for debugging and manual playtests only.
 a decision every 6 frames, it cleared 50 of 50 pipes on all 10 pilot seeds at the parent's default
 difficulty.
 
+### Phase 1 (2026-12-06, branch `phase-1`)
+
+**Feasibility oracle** ([oracle.py](../src/flappy_dda/env/oracle.py)). For a given seed it tracks every
+reachable bird state frame by frame, merging states within 1–2 px, and returns how many pipes any action
+sequence could clear. It also reports the mean size of the reachable set, used as a "room for error"
+measure. The Phase 0 lookahead planner is kept for tests, but it isn't a good difficulty ruler: its scores
+are non-monotonic in spacing because of its fixed search horizon.
+
+**Sweep** ([sweep_presets.py](../scripts/sweep_presets.py)): gap 240–400 × spacing 400–800, 10 seeds,
+50 pipes.
+- Every spacing ≥ 500 px was winnable on all seeds, down to a 240 px gap.
+- Below that, pipe sequences become impossible. A 450 px spacing needs a gap ≥ 280 px and a 400 px spacing
+  needs ≥ 320 px. The cause: consecutive gap centres can differ by up to 400 px, and close pipes leave no
+  time to climb or drop that far.
+- A noisy-player proxy, which flips the planner's action with probability p each frame, hit the floor at
+  1–3 pipes even at p = 0.005, because one accidental flap rises almost a full gap. It is not used.
+
+**Presets** ([presets.yaml](../configs/presets.yaml)), chosen by the user from three oracle-checked options:
+
+| Level  | Gap | Spacing | Winnable (100 pipes, 30 seeds) | Room for error |
+|--------|-----|---------|--------------------------------|----------------|
+| Easy   | 400 | 850     | 30/30                          | 12.8k          |
+| Medium | 300 | 720     | 30/30                          | 9.6k           |
+| Hard   | 260 | 550     | 30/30                          | 6.5k           |
+
+- Medium is the parent's default and the default difficulty in [default.yaml](../configs/default.yaml).
+- Hard keeps 50 px of spacing above the tightest spacing that was always winnable at a 260 px gap.
+- Reproduce with `python scripts/check_presets.py`.
+
+**Observation**, chosen by the user: 7 relative + lookahead features.
+- Bird y and velocity.
+- dx to the next pipe.
+- Room above and room below inside the next gap. These sum to (gap − bird height) / H, so the gap size is
+  visible.
+- dx to the pipe after next, and that pipe's gap centre relative to the bird.
+- This exposed an ordering bug: the env refilled the pipe lookahead before marking pipes cleared. It now
+  refills after clearing.
+
+**Tests:** 39, now also covering the oracle, the preset ordering and isolation, and each observation feature
+against the raw state.
+
+**Still open, deferred to Phase 2.** "Well separated" is so far supported only by the oracle's
+room-for-error ordering. The real test is a DQN trained at Medium and evaluated on all three presets. If
+Medium turns out too hard for the DQN within budget, revisit the presets.
+
 ### Findings to carry forward
 
-- **Phase 1, preset range.** A flap rises about 276 px, nearly the full 300 px default gap, so a narrow gap
-  plus tight spacing quickly becomes unplayable. The planner survives at a 360/800 gap/spacing, but dies
-  within 0–4 pipes at 260/450. Hard has to be chosen carefully. The planner's results are evidence of what is
-  possible, not proof that a setting is impossible.
-- **Phase 1, observation.** Should the gap size be an observed feature? Presets change it, and the current
-  4 features don't show it.
 - **Phase 2, exploration.** A uniform random policy clears 0 pipes in 200 episodes because it hits the
-  ceiling every time. A policy that flaps 5% of the time also cleared 0 pipes, in 10 episodes. "Beat random" is a trivial bar, and
-  epsilon=1 exploration with 50/50 actions may never reach a pipe. Consider exploration that rarely flaps,
-  or a better baseline.
+  ceiling every time. A policy that flaps 5% of the time also cleared 0 pipes, in 10 episodes. "Beat
+  random" is a trivial bar, and epsilon=1 exploration with 50/50 actions may never reach a pipe. Consider
+  exploration that rarely flaps, or a better baseline.
+- **Phase 2, compute.** CPU only: about 640 DQN training steps/s on one thread, and 8 threads is slower.
+  Run seeds and conditions as parallel single-thread processes (8 cores). Updating every 4 steps instead of
+  every step should give roughly 4× more throughput. The AMD GPU is not worth setting up for a 4→128→64→2
+  MLP.

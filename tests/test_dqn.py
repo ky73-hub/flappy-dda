@@ -51,7 +51,7 @@ def test_same_seed_same_init():
 
 def test_training_on_env_transitions_updates_and_syncs_target():
     env = FlappyEnv()
-    agent = DQNAgent(4, 2, SMALL, seed=0)
+    agent = DQNAgent(env.observation_space.shape[0], 2, SMALL, seed=0)
     before = [p.clone() for p in agent.policy_net.parameters()]
     obs, _ = env.reset(seed=0)
     losses = []

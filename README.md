@@ -43,7 +43,9 @@ pytest -q
 ```bash
 python scripts/run_episodes.py --policy random --episodes 100           # baseline policy, logs to results/
 python scripts/run_episodes.py --policy lookahead --episodes 10 --max-pipes 50
-python scripts/play.py --gap 300 --spacing 720                          # play it yourself (needs a display)
+python scripts/play.py --preset hard                                    # play it yourself (needs a display)
+python scripts/check_presets.py                                         # oracle: presets winnable + room for error
+python scripts/sweep_presets.py                                         # playability over a gap x spacing grid
 ```
 
 Each run writes `results/<name>_<timestamp>/` with `config.yaml`, `meta.json` (seed, git commit, args), and
