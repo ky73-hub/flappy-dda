@@ -6,7 +6,14 @@ A DQN learns to play a Flappy Bird-style game while a separate tabular Q-learnin
 Easy / Medium / Hard pipe spacing between episodes based on the player's recent performance.
 The learned controller is compared against fixed Medium difficulty and a rule-based threshold policy.
 
-See [docs/proposal.md](docs/proposal.md) for the full proposal.
+See [docs/proposal.md](docs/proposal.md) for the full proposal and [docs/plan.md](docs/plan.md) for the
+phase roadmap and decision log.
+
+This project extends [Personal-Game-Designer](https://github.com/KishanYern/Personal-Game-Designer), which
+had a pygame Flappy Bird-style environment and a Double-DQN player. The environment was rewritten (Gymnasium
+API, pixel-based pipe spacing, seeded pipe generation, difficulty fixed per episode) and the DQN was ported
+with step-based schedules. The parent's planned PPO level generator is replaced here by a tabular Q-learning
+difficulty controller.
 
 ## Layout
 
@@ -28,7 +35,19 @@ results/        checkpoints, logs, plots (git-ignored)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+pytest -q
 ```
+
+## Scripts
+
+```bash
+python scripts/run_episodes.py --policy random --episodes 100           # baseline policy, logs to results/
+python scripts/run_episodes.py --policy lookahead --episodes 10 --max-pipes 50
+python scripts/play.py --gap 300 --spacing 720                          # play it yourself (needs a display)
+```
+
+Each run writes `results/<name>_<timestamp>/` with `config.yaml`, `meta.json` (seed, git commit, args), and
+`episodes.csv` (one row per episode).
 
 ## Plan
 

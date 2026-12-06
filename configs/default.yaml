@@ -1,0 +1,34 @@
+# Base configuration. Values marked (parent) come from KishanYern/Personal-Game-Designer.
+# Physics and rewards are fixed across all difficulty levels and experimental conditions.
+
+seed: 0
+
+game:
+  screen_width: 576     # (parent)
+  floor_y: 900          # (parent)
+  ceiling_y: 0          # parent allowed the bird 100 px above the screen; we use the screen top
+  bird_x: 100           # (parent)
+  bird_start_y: 450     # middle of the playfield (parent started at 512)
+  bird_width: 68        # (parent headless hitbox)
+  bird_height: 48       # (parent headless hitbox)
+  gravity: 0.25         # (parent)
+  flap_velocity: -12.0  # (parent)
+  pipe_speed: 5         # (parent)
+  pipe_width: 104       # (parent)
+  first_pipe_x: 676     # (parent: screen_width + 100)
+  gap_center_min: 250   # parent drew from {250, 450, 650}; we sample uniformly in this range
+  gap_center_max: 650
+  max_steps: null       # optional episode cap (truncation); decided in Phase 2
+
+rewards:                # parent code values (its README listed different ones); tuned in Phase 2
+  survive: 0.1
+  pipe: 1.0
+  pipe_collision: -1.0
+  boundary_collision: -5.0
+
+# Difficulty used when no preset is given. These are the parent's values:
+# 300 px gap, and 144 frames between spawns x 5 px/frame = 720 px spacing.
+difficulty:
+  name: parent_default
+  pipe_gap: 300
+  pipe_spacing: 720

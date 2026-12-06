@@ -29,7 +29,7 @@ controller and a controlled three-way comparison.
 
 ---
 
-## Phase 0: Foundation and porting
+## Phase 0: Foundation and porting *(done on branch `phase-0`, see decision log)*
 
 **Goal:** Get a clean, testable starting point from the parent repo inside this package layout.
 
@@ -151,4 +151,68 @@ Q-controller without the switching penalty.
 
 Record each phase's concrete design decisions here as they are made.
 
-- *(empty)*
+### Phase 0 (2026-12-05, branch `phase-0`)
+
+**Repo.** We started fresh in this repo instead of forking. GitHub won't fork a repo into the account that
+owns it, and the parent's layout doesn't match. The parent is credited in the README and in module
+docstrings. Its pygame sprites and sounds were not ported, because they copy the original game's art. Rendering
+uses plain shapes and is for debugging and manual playtests only.
+
+**Environment** ([flappy_env.py](../src/flappy_dda/env/flappy_env.py)):
+- Gymnasium API. `step` returns `(obs, reward, terminated, truncated, info)`, and `max_steps` is an
+  optional truncation.
+- Rewritten in plain float physics, with no pygame `Rect` and no `int()` truncation of motion. pygame loads
+  only when rendering.
+- Kept the parent's physics constants: gravity 0.25, flap -12, pipe speed 5, pipe width 104, bird hitbox
+  68x48, bird x = 100, floor at 900.
+- Changed from the parent:
+  - The ceiling is the screen top (0); the parent allowed -100.
+  - The bird starts at y = 450, mid-playfield; the parent used 512.
+  - Gap centres are drawn uniformly from [250, 650]; the parent used {250, 450, 650}.
+- Difficulty is `DifficultyParams(pipe_gap, pipe_spacing)`, set only through
+  `reset(options={"difficulty": ...})`, and it stays fixed until the next such reset. Spacing is the
+  horizontal distance in px between pipe centres. The parent's default works out to 300 px gap and 720 px
+  spacing.
+- A pipe is "cleared" when its right edge is behind the bird's left edge. This replaces the parent's
+  95–105 px window, which depended on pipe speed.
+- One RNG draw per pipe, so a given seed gives the same gap-centre sequence under every difficulty.
+- Two uncleared pipes are always generated ahead of the bird. The observation therefore describes the real
+  next pipe even while it is off-screen; the parent substituted default values.
+- Observation: the parent's 4 features (y, velocity, next-pipe dx, next gap centre), normalised to the
+  playfield.
+- Rewards are configurable. Defaults are the parent's code values (+0.1 survive, +1 pipe, -1 pipe hit,
+  -5 floor/ceiling hit); its README listed different ones.
+
+**DQN** ([dqn.py](../src/flappy_dda/player/dqn.py)):
+- Kept the parent's 128-64 MLP, Adam at 1e-4, gamma 0.99, Double-DQN, Huber loss, gradient clipping at
+  1.0, and 50k buffer with batch size 64.
+- Epsilon decay and target syncs now count environment steps. The placeholders are 100k decay steps and a
+  1k-step sync interval, to be tuned in Phase 2.
+- The bootstrap mask uses `terminated` only. Randomness comes from seeded generators, the replay buffer is
+  a NumPy ring buffer, and the device is CPU.
+
+**Infrastructure:**
+- [configs/default.yaml](../configs/default.yaml) holds the config.
+- `make_run_dir` writes a config snapshot and meta (seed, git commit); `EpisodeLogger` writes one CSV row
+  per episode.
+- [scripts/run_episodes.py](../scripts/run_episodes.py) runs the baseline policies and
+  [scripts/play.py](../scripts/play.py) is for manual play.
+- 29 pytest tests: API compliance, collisions, exact pipe counting, determinism, difficulty isolation,
+  truncation, replay buffer, epsilon schedule, terminal masking, and checkpoint round-trip.
+
+**Reference player.** `lookahead_action` is a search-based scripted player. With a horizon of 96 frames and
+a decision every 6 frames, it cleared 50 of 50 pipes on all 10 pilot seeds at the parent's default
+difficulty.
+
+### Findings to carry forward
+
+- **Phase 1, preset range.** A flap rises about 276 px, nearly the full 300 px default gap, so a narrow gap
+  plus tight spacing quickly becomes unplayable. The planner survives at a 360/800 gap/spacing, but dies
+  within 0–4 pipes at 260/450. Hard has to be chosen carefully. The planner's results are evidence of what is
+  possible, not proof that a setting is impossible.
+- **Phase 1, observation.** Should the gap size be an observed feature? Presets change it, and the current
+  4 features don't show it.
+- **Phase 2, exploration.** A uniform random policy clears 0 pipes in 200 episodes because it hits the
+  ceiling every time. A policy that flaps 5% of the time also cleared 0 pipes, in 10 episodes. "Beat random" is a trivial bar, and
+  epsilon=1 exploration with 50/50 actions may never reach a pipe. Consider exploration that rarely flaps,
+  or a better baseline.
