@@ -461,7 +461,13 @@ These are reported separately from the pre-planned comparison.
   - **Oracle (30 seeds, 100 pipes):** gaps of 220 px and wider are winnable on 30/30 seeds; 200 px on 29/30.
   - **Pilot:** fixed training at 220 and at 200 px (4 seeds each). The target is the narrowest gap that is
     winnable but that fixed training fails to learn in 1M frames.
-  - **Main:** fixed target vs rule vs Q-learning (v1, the proposed architecture), 5 seeds each, on the ladder.
+  - **Pilot result:** a 220 px gap was learned directly (10–19 pipes, 4/4 seeds). A 200 px gap was not: one
+    seed never cleared a pipe and the others reached 5–8. Target: 200 px. Ladder: 300 / 260 / 200
+    (`configs/presets_ladder200.yaml`). The 200 px pilot runs are the fixed-target seeds 0–3.
+  - **Transfer at shared spacing:** some 220-trained players also played the wider gaps well (25–37 pipes),
+    unlike the main levels, whose spacing differs.
+  - **Main:** fixed target vs rule vs Q-learning (v1, the proposed architecture) vs random level, 5 seeds
+    each, on the ladder.
 
 ### Findings to carry forward
 

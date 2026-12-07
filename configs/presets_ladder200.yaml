@@ -1,4 +1,5 @@
-# PILOT variant of presets_ladder.yaml with a 200 px target.
+# MAIN Very Hard ladder (chosen after the pilot): L1 300, L2 260, L3 200 px gap, all at 550 px spacing.
+# Pilot: fixed training at 220 px learned it (10-19 pipes, 4/4 seeds), at 200 px it did not (0-8 pipes).
 # Very Hard follow-up (2026-12-07): a gap-only ladder at Hard's spacing (550 px), so the levels share their rhythm.
 # The keys keep the controller's level names; in the write-up they are rungs L1 < L2 < L3 (target).
 # Oracle (scripts/check_presets.py, 100 pipes x 30 seeds): 300/550 winnable 30/30 (room 7.4k);
@@ -10,5 +11,5 @@ medium:
   pipe_gap: 260
   pipe_spacing: 550
 hard:
-  pipe_gap: 200       # pilot only: 29/30 seeds winnable
+  pipe_gap: 200       # target ("Very Hard"); oracle: 29/30 seeds winnable to 100 pipes, the other to 26
   pipe_spacing: 550

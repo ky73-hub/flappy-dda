@@ -1,3 +1,5 @@
+# PILOT ONLY (220 px target): fixed training learned it directly, so the main ladder uses 200 px
+# (presets_ladder200.yaml).
 # Very Hard follow-up (2026-12-07): a gap-only ladder at Hard's spacing (550 px), so the levels share their rhythm.
 # The keys keep the controller's level names; in the write-up they are rungs L1 < L2 < L3 (target).
 # Oracle (scripts/check_presets.py, 100 pipes x 30 seeds): 300/550 winnable 30/30 (room 7.4k);
