@@ -24,6 +24,10 @@ changes during training. This project tests whether a small learned difficulty c
 - **Q-learning vs the rule.** Q-learning was statistically indistinguishable from the simple rule on every
   score. Its learned policies were barely more consistent across seeds than chance.
 - **Ablation.** Removing the switch penalty doubled the number of switches without changing any score.
+- **A target too hard to learn directly** (follow-up, 10 seeds). On a 200 px "Very Hard" gap that fixed
+  training fails to learn, reached through a gap-only ladder, the rule raised the mean score on the target
+  from 7.5 to 11.6 pipes. The gain is not significant (p = 0.13) and appeared only in runs that reached the
+  target and stayed. Q-learning and random levels gained nothing (7.1).
 
 In this setting, a learned difficulty controller broadens the player's skill but does not deepen it, and
 it adds nothing over a threshold rule.
@@ -393,6 +397,74 @@ same budget and the same held-out evaluation (`docs/results/summary_followup.csv
   of five games of practice on any level is far below what a probe can measure. Even a teacher with the
   right objective cannot learn which level helps.
 
+### 6.7 Very Hard: a target too hard to learn directly
+
+A curriculum should help most when the target cannot be learned directly. That is not true of Medium (fixed
+training learns it) or of Hard (fixed Hard reaches 37.7 pipes). This follow-up builds a target that fixed
+training fails to learn. It was designed after the results above, so it is exploratory. Results are in
+`results/phase6_veryhard` (seeds 0–4) and `results/phase6_more` (seeds 5–9); the tables are
+`docs/results/summary_veryhard.csv` and `per_run_veryhard.csv`.
+
+**Levels.** A gap-only ladder at Hard's 550 px spacing (`configs/presets_ladder200.yaml`): L1 300 px, L2 260 px
+(Hard's gap) and L3 200 px, "Very Hard", the target. Holding the spacing fixed gives transfer between levels its
+best chance. The YAML keys stay easy/medium/hard, so the `hard_*` columns in the tables mean Very Hard.
+
+**Choosing the target.**
+- **Oracle** (30 seeds, up to 100 pipes, `results/phase6_veryhard/oracle.csv`): gaps of 220 px and wider are
+  winnable on 30/30 seeds; 200 px on 29/30 (the other seed allows at most 26 pipes); 180 px on 26/30.
+- **Pilot** (fixed training, 4 seeds each): a 220 px gap was learned directly (10–19 held-out pipes); a 200 px gap
+  was not (0–8). So the target is 200 px, the narrowest tested gap that is winnable but not learned directly in
+  1M frames. The 200 px pilot runs are fixed seeds 0–3; the 220 px pilot runs are not part of the comparison.
+
+**Comparison.** Fixed Very Hard, the rule, Q-learning (the original controller) and random levels, 10 seeds each
+(seeds 5–9 were run after seeds 0–4 had been analysed). Same budget, band [2, 8], window and held-out
+evaluation as before.
+
+| Condition | Very Hard | L1 (300 px) | L2 (260 px) | Frames on VH | Switches |
+|---|---|---|---|---|---|
+| Fixed Very Hard | 7.5 [4.4, 10.6] | 9.3 | 9.6 | 100% | 0 |
+| Rule-based | 11.6 [6.7, 16.5], p = 0.13 | 25.6, p = 0.008 | 22.9, p = 0.008 | 34% | 45 |
+| Q-learning | 7.1 [4.0, 10.2], p = 0.84 | 30.6, p < 0.001 | 21.6, p = 0.036 | 22% | 180 |
+| Random level | 7.1 [4.3, 10.0], p = 0.84 | 31.8, p < 0.001 | 25.9, p = 0.002 | 23% | 437 |
+
+*Mean held-out pipes over 10 seeds (95% CI); p against fixed Very Hard (exact permutation test over all
+184,756 relabellings).*
+
+![Very Hard ladder](figures/veryhard.png)
+
+*Left: final held-out score on Very Hard per seed, with the mean and 95% CI. Right: greedy score on Very Hard
+during training (rolling mean of four evaluations per run, mean of 10 runs).*
+
+- **The rule's gain is not significant with 10 seeds.** It raised the mean Very Hard score from 7.5 to 11.6
+  pipes (p = 0.13). The first five seeds suggested a clear gain (15.1 vs 7.1, p = 0.048); seeds 5–9 alone gave
+  8.2 vs 7.9. The first result did not replicate at that size.
+- **The gain came from runs that reached the target and stayed.**
+  - The six rule runs that spent at least 80% of the last 300k frames on Very Hard scored 10.6–22.6 (mean 15.8).
+  - The other four scored 1.2–10.1 (mean 5.3). Seed 9 reached Very Hard only at 992k frames; seeds 5 and 6 spent
+    under half of their late training there.
+  - Across all 30 adaptive runs, the share of late training on Very Hard correlates with the final score
+    (r = 0.70). This is exploratory and partly circular: the rule stays on Very Hard only while the player
+    stays in or above the band, so a stronger player both stays longer and scores higher.
+- **Q-learning and random levels gained nothing on Very Hard** (both 7.1, p = 0.84). The rule was ahead of both,
+  though not significantly (vs Q-learning p = 0.10, vs random p = 0.09).
+- **The Q-controller's decisions on Very Hard were the reverse of the rule's** (pooled over 10 runs):
+
+  | Window on Very Hard | Q-learning | Rule |
+  |---|---|---|
+  | Inside the band (n = 326 / 725) | moved easier 76%, stayed 24% | moved easier 5%, stayed 95% |
+  | Below the band (n = 1,867 / 137) | stayed 81%, moved easier 19% | moved easier 100% |
+
+  Its band reward does not depend on the level, so an easier level that keeps the player in the band pays as
+  much as the target. Below the band, as on the main levels, every move pays 0 and switching costs 0.1, so it
+  stays. It spent 22% of training on Very Hard, and only 11–41% of the last 300k frames (mean 19%).
+- **Every adaptive schedule was far better on the two easier levels** (22–32 vs 9–10 pipes, p ≤ 0.036). Players
+  trained only on the 200 px gap play wider gaps poorly, even at the same spacing.
+
+**Summary.** With a target that fixed training cannot learn, the rule's ladder is the only condition with a gain on
+the target. The gain is about half again the fixed score, varies a lot between seeds, is not significant with
+10 seeds, and appears only when the rule reaches the target early enough to practise it. The learned Q-controller
+and random levels give the broad gains on the easier levels but nothing on the target.
+
 ## 7. Discussion
 
 **Does learned difficulty adjustment help?** Not in this setting.
@@ -403,11 +475,17 @@ same budget and the same held-out evaluation (`docs/results/summary_followup.csv
 
 This is the "mixed or no clear effect" outcome the proposal anticipated, and it is informative about when
 a learned teacher is worth its complexity.
+- **A target too hard to learn directly** (Section 6.7). Only the rule's ladder showed a gain on the target
+  (11.6 vs 7.5 pipes), it was not significant with 10 seeds (p = 0.13), and it appeared only in runs that
+  reached the target in time. The learned controller gained nothing there.
 
 **Why no benefit?**
 1. **The curriculum's premise does not hold for Medium.** A curriculum helps when the target task is too
    hard to learn directly. Here a DQN learns Medium from scratch: fixed Medium passes 10 pipes by about
-   325k frames. Spending early training on Easy only delays Medium practice.
+   325k frames. Spending early training on Easy only delays Medium practice. When the premise does hold
+   (Very Hard, Section 6.7), the rule's ladder helped in the runs that climbed to the target early and stayed,
+   and not in the runs that got there late. On average the gain was about half the fixed score, with large
+   variation between seeds.
 2. **Skill is level-specific, so a curriculum mostly divides practice time.** Hard is learnable directly
    (fixed Hard: 37.7 pipes), but Hard-trained players cannot play the easier levels, and Medium-trained
    players are weak on Easy. With so little transfer, earlier levels give little to build on. The adaptive
@@ -420,16 +498,24 @@ a learned teacher is worth its complexity.
      over the rule is mostly extra randomness: more switches and more Hard visits, with no evident benefit.
 4. **The player tolerates switching.** Removing the switch penalty doubled switching with no measurable
    cost, so the penalty matters for readability, not for learning.
-5. **Adaptation itself added nothing measurable.** Random levels did as well as both adaptive controllers
-   (Section 6.6). A controller that tracks its objective better (v2) or chases learning progress did not
-   help either. Keeping the player "challenged" does not make it better at a level it is not practising.
+5. **On the main levels, adaptation itself added nothing measurable.** Random levels did as well as both
+   adaptive controllers (Section 6.6). A controller that tracks its objective better (v2) or chases learning
+   progress did not help either. Keeping the player "challenged" does not make it better at a level it is not
+   practising. On the Very Hard ladder the rule was ahead of random levels by 4.5 pipes (p = 0.09), so
+   adaptation may matter when the target needs preparation.
 6. **Even the right objective cannot be learned within one run.** A teacher rewarded directly for Medium
    progress faced a signal about 150 times smaller than the noise in its measurements. Within one run there
    is not enough information to discover which level helps.
+7. **The band reward does not value the target.** On Very Hard the Q-controller left the target 76% of the
+   time when the player was in the band, because an easier level that also kept the player in the band paid
+   the same. Below the band it stayed 81% of the time, for the same reason as on the main levels. A teacher
+   for a hard target needs a reward that values time on the target, not only being in the band.
 
 **What would give a learned teacher a better chance?**
-- **Harder targets.** A target task that cannot be learned directly within the budget, for example
-  training for Hard or a harder Hard.
+- **More seeds on the Very Hard ladder.** The rule's gain there (about 4 pipes; seed SD 4.3 for fixed, 6.8 for
+  the rule) would need roughly 30 seeds per condition for 80% power at p < 0.05.
+- **A teacher that values the target.** For example a reward for time on the target while the player is in the
+  band, so that the controller climbs and stays as the rule does.
 - **Fewer, longer teacher decisions**, so that the effect of practice exceeds measurement noise (Section
   6.6). Alternatively, a teacher trained across many runs instead of within one.
 - **More decisions per run**, for example deciding every episode, or a teacher whose table carries over
@@ -485,10 +571,21 @@ python scripts/phase4_report.py results/phase4 results/phase4_ablation --out res
 python scripts/controller_report.py results/phase4/p4_rule_* results/phase4/p4_qlearn_* \
     --out results/phase4/report/levels.png --policy                       # Figure 3, Q-policies
 python scripts/check_presets.py   # preset feasibility and room-for-error table
+# Very Hard follow-up (Section 6.7): ladder 300 / 260 / 200 px gap at 550 px spacing
+python scripts/check_presets.py --seeds 30 --out results/phase6_veryhard/oracle.csv \
+    --candidate g180=180/550 --candidate g200=200/550 --candidate g220=220/550 --candidate g240=240/550 \
+    --candidate g260=260/550 --candidate g300=300/550 --candidate g360=360/550
+for c in fixed rule qlearn random; do for s in 0 1 2 3 4 5 6 7 8 9; do
+  python scripts/train.py --config configs/train_vh_$c.yaml --name p6_vh_$c --seed $s --out results/phase6_more
+done; done   # seeds 0-4 were originally written to results/phase6_veryhard
+python scripts/reevaluate.py results/phase6_veryhard results/phase6_more --last-k 5 --seeds 100
+python scripts/phase4_report.py results/phase6_veryhard results/phase6_more --out results/phase6_report_10 \
+    --order p6_vh_fixed p6_vh_rule p6_vh_qlearn p6_vh_random --reference p6_vh_fixed --smooth 4
+python scripts/make_figures.py --out docs/figures --veryhard   # Very Hard figure
 ```
 
 Per-run and summary tables for this report are in `docs/results/per_run.csv` and
-`docs/results/summary.csv`.
+`docs/results/summary.csv` (main comparison), `*_10seed.csv`, `*_followup.csv` and `*_veryhard.csv`.
 
 ## Appendix B: Player pilot summary
 

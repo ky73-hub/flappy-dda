@@ -1,6 +1,6 @@
 """Build the 48 x 36 in landscape poster PDF from the figures in docs/poster/figures.
 
-    python scripts/make_figures.py --out docs/poster/figures --fig-scale 0.7
+    python scripts/make_figures.py --out docs/poster/figures --fig-scale 0.7 --veryhard
     python scripts/phase4_report.py results/phase4 results/phase4_ablation --out docs/poster/figures \\
         --order p4_fixed p4_rule p4_qlearn p4abl_qlearn_nopenalty --fig-scale 0.62 --figures-only
     python scripts/make_poster.py --out docs/poster/poster.pdf --preview docs/poster/poster_preview.png
@@ -98,6 +98,13 @@ def title_bar(canvas, doc):
     canvas.restoreState()
 
 
+# Very Hard follow-up, 10 seeds (results/phase6_report_10, docs/results/summary_veryhard.csv)
+VH = dict(n="10", fixed="7.5", rule="11.6", q="7.1", rnd="7.1", rule_p=".13", q_p=".84", rnd_p=".84",
+          rq_p=".10", rr_p=".09", fixed_easier="9 / 10", rule_easier="26 / 23", q_easier="31 / 22",
+          rnd_easier="32 / 26", rule_t="34%", q_t="22%", rnd_t="23%", q_in="76%", r_in="5%", q_below="81%",
+          settled="6", settled_mean="15.8", other_mean="5.3")
+
+
 def content() -> list:
     s: list = []
     # ---------------------------------------------------------------- column 1: abstract, background
@@ -106,12 +113,13 @@ def content() -> list:
         "Game-playing AI agents are usually trained at one fixed difficulty, even though their skill changes a lot "
         "during training. We ask whether a second, small learning agent that <b>chooses the game's difficulty</b> "
         "can help. A deep reinforcement learning player learns a Flappy Bird-style game while a simple Q-learning "
-        "controller picks Easy, Medium or Hard every five games. Against fixed difficulty and a hand-written rule, "
-        "with equal training time and identical tests, the learned controller made players <b>much better on Easy "
-        "and slightly better on Hard, but not better on Medium</b>, and it did no better than the simple rule. "
-        "It learned to raise the difficulty, but mostly not to lower it. Players trained only on Hard mastered "
-        "Hard but could not play the easier levels: skill barely transferred between levels. Corrected and alternative "
-        "teachers did no better than random levels.", BODY))
+        "controller picks Easy, Medium or Hard every five games. With equal training time and identical tests, "
+        "it made players <b>much better on Easy but not on Medium</b>, and no better than a hand-written rule or "
+        "random levels: Medium can be learned directly, and skill barely transferred between levels. When the "
+        "target was <b>too hard to learn directly</b> (a narrower “Very Hard” gap), the rule's ladder "
+        f"raised the mean score on it ({VH['rule']} vs {VH['fixed']} pipes, p = {VH['rule_p']}, {VH['n']} seeds), but only in "
+        f"runs that reached the target and stayed. The learned controller and random levels did not ({VH['q']}).",
+        BODY))
 
     s += section("Background & Motivation")
     s.append(Paragraph("<b>Problem.</b> A game that is too hard early on gives a learner only failures; one that "
@@ -158,23 +166,20 @@ def content() -> list:
     s.append(Paragraph("What we tried", H2))
     s.append(table([
         ["Experiment", "Result"],
-        ["Original reward (+0.1 per frame, −5 floor)", "✗ under 1 pipe: survival bonus dominates"],
-        ["Pipe reward (+1 pipe, −1 crash)", "✓ about 12 pipes on Medium"],
-        ["Random exploration flapping 50%", "✗ pinned to the ceiling; 10% used"],
-        ["Update every 4 steps (3× faster)", "✗ needs 2× the steps"],
-        ["Larger LR, 4× buffer, slower target sync", "✗ no gain or worse"],
-        ["Act every 2 frames", "✓ biggest gain: 14.7 vs 7.4 pipes"],
-        ["Final ε 0.05 → 0.01", "✓ training games 1.5 → 4–7 pipes"],
-        ["Search-based player to rate difficulty", "✗ unreliable; exact oracle used"],
-        ["Target band [3, 15]", "✗ controllers stuck on Easy"],
-        ["Target band [2, 8]", "✓ used for all main runs"],
-        ["No switch penalty (ablation)", "2× more switching, same scores"],
-    ], [COL_W * 0.55, COL_W * 0.45]))
+        ["Reward +0.1 per frame, −5 floor", "✗ under 1 pipe"],
+        ["Reward +1 per pipe, −1 per crash", "✓ about 12 pipes on Medium"],
+        ["Exploration flapping 50% of the time", "✗ stuck at the ceiling; 10%"],
+        ["Update every 4 steps; larger LR, buffer", "✗ no gain or worse"],
+        ["Act every 2 frames", "✓ biggest gain: 14.7 vs 7.4"],
+        ["Final ε 0.05 → 0.01", "✓ training games 1.5 → 4–7"],
+        ["Search-based player to rate difficulty", "✗ unreliable; exact oracle"],
+        ["Target band [3, 15] → [2, 8]", "✗ stuck on Easy → ✓ used"],
+        ["No switch penalty (ablation)", "2× switching, same scores"],
+    ], [COL_W * 0.58, COL_W * 0.42]))
     s.append(Spacer(1, 14))
     s.append(Paragraph("<b>Protocol.</b> 3 conditions + ablation × 5 seeds × 1M frames (same budget); follow-ups "
-                       "and 5 replication seeds added later. Final score: "
-                       "last 5 checkpoints × 100 held-out seeds per level. 95% CIs over seeds; exact permutation "
-                       "tests vs fixed (smallest possible p with 5 seeds: 0.008).", BODY))
+                       "and more seeds added later. Score: last 5 checkpoints × 100 held-out seeds per level; "
+                       "95% CIs over seeds; exact permutation tests vs fixed.", BODY))
     s.append(Paragraph("Where the training time went", H2))
     s.append(table([
         ["Condition", "Easy", "Medium", "Hard", "Switches"],
@@ -185,8 +190,16 @@ def content() -> list:
         ["Random level*", "65%", "24%", "10%", "268"],
         ["Target progress*", "60%", "23%", "17%", "92"],
     ], [COL_W * 0.32, COL_W * 0.15, COL_W * 0.17, COL_W * 0.15, COL_W * 0.21]))
-    s.append(Paragraph("Share of training frames per level, and level switches per run (means over 5 seeds).",
-                       SMALL))
+    s.append(Paragraph("Share of training frames per level; switches per run (5-seed means).", SMALL))
+    s.append(Paragraph("Demo: the controller in a real run", H2))
+    demo = fig("demo_still.png", COL_W * 0.6)
+    t = Table([[demo, Paragraph("Replay of a real training run: the player checkpoint at left; the controller's "
+                                "5-episode window, target band, Q-values and actual decision at right.", CAPTION)]],
+              colWidths=[COL_W * 0.6 + 16, COL_W * 0.4 - 16], hAlign="LEFT")
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("RIGHTPADDING", (0, 0), (0, 0), 16), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    s.append(t)
     s.append(FrameBreak())
 
     # ---------------------------------------------------------------- column 3: results
@@ -207,22 +220,33 @@ def content() -> list:
     s.append(Spacer(1, 14))
     s.append(fig("final.png"))
     s.append(Paragraph("Final score per seed (dots), mean and 95% CI (black).", CAPTION))
-    s.append(fig("curves.png"))
-    s.append(Paragraph("Learning curves (mean of 5 runs, 95% CI band).", CAPTION))
     s += bullets([
         "<b>Medium: no gain.</b> Fixed training is best and fastest (10 pipes at 325k frames vs 500–600k); "
         "adaptive runs spent their first 300–400k frames on Easy.",
-        "<b>Easy: much better</b> with any adaptive schedule. Players trained only on Medium fail on <i>wider</i> "
-        "gaps.",
-        "<b>Hard: small gain</b> (about 1 pipe vs 0.5). Hard <i>is</i> learnable: fixed-Hard players reach "
-        "37.7, but the controllers spent only 2–12% of training there.",
-        "<b>Skills do not transfer:</b> Hard-trained players score under 1 pipe on Easy and Medium.",
+        "<b>Easy: much better, Hard: slightly</b> (about 1 pipe vs 0.5) with any adaptive schedule; "
         "<b>Q-learning ≈ rule ≈ random levels</b> on every score (p ≥ 0.10).",
+        "<b>Skills do not transfer:</b> fixed-Hard players score under 1 pipe on Easy and Medium.",
     ])
-    s.append(Paragraph("Demo: the controller in a real run", H2))
-    s.append(fig("demo_still.png"))
-    s.append(Paragraph("Replay of a real training run: the player checkpoint at left; the controller's 5-episode "
-                       "window, target band, Q-values and actual decision at right.", CAPTION))
+    s.append(Paragraph("When the target is too hard to learn directly", H2))
+    s.append(Paragraph("<b>Ladder:</b> gap 300 → 260 → <b>200 px</b> (Very Hard), all at 550 px spacing. "
+                       "Winnable, but fixed training on it fails.", BODY))
+    s.append(fig("veryhard.png"))
+    s.append(Paragraph("Score on Very Hard: per seed (mean, 95% CI) and during training.", CAPTION))
+    s.append(table([
+        ["Mean pipes (held-out)", "Very Hard", "Easier two", "Time on VH"],
+        ["Fixed Very Hard", f"{VH['fixed']}", f"{VH['fixed_easier']}", "100%"],
+        ["Rule", f"<b>{VH['rule']}</b> (p={VH['rule_p']})", f"{VH['rule_easier']}", f"{VH['rule_t']}"],
+        ["Q-learning", f"{VH['q']} (p={VH['q_p']})", f"{VH['q_easier']}", f"{VH['q_t']}"],
+        ["Random level", f"{VH['rnd']} (p={VH['rnd_p']})", f"{VH['rnd_easier']}", f"{VH['rnd_t']}"],
+    ], [COL_W * 0.31, COL_W * 0.27, COL_W * 0.22, COL_W * 0.20]))
+    s.append(Paragraph(f"Means over {VH['n']} seeds; p vs fixed Very Hard. Rule vs Q-learning p={VH['rq_p']}, "
+                       f"vs random p={VH['rr_p']}.", SMALL))
+    s += bullets([
+        f"<b>The rule's gain came from runs that reached the target:</b> its {VH['settled']} runs that spent ≥ 80% of "
+        f"late training on Very Hard averaged {VH['settled_mean']}; the other 4 averaged {VH['other_mean']}.",
+        f"<b>Q-learning and random levels gained nothing:</b> Q-learning left Very Hard <i>in</i> the band "
+        f"{VH['q_in']} of the time (rule: {VH['r_in']}) and stayed <i>below</i> it {VH['q_below']} (rule: 0%).",
+    ])
     s.append(FrameBreak())
 
     # ---------------------------------------------------------------- column 4: controller, demo, conclusion
@@ -241,23 +265,24 @@ def content() -> list:
         "but scores did not improve (Medium 7.1).",
         "<b>Learning-progress teacher [4]:</b> stayed on Easy 78% of the time; Medium 3.2.",
         "<b>Random level</b> every 5 episodes matched both controllers on every score (p ≥ 0.22): "
-        "<b>the adaptation itself added nothing measurable.</b>",
-        "<b>Target-progress teacher</b> (rewarded by the gain in a Medium test score): worst on Medium (2.8). "
-        "One 5-game block moved the test score about 150× less than its noise, so it chased noise.",
+        "<b>on these levels the adaptation itself added nothing measurable.</b>",
+        "<b>Target-progress teacher</b> (rewarded by gains in a Medium test score): worst on Medium (2.8); "
+        "the gains were about 150× smaller than the test noise.",
     ])
     s += section("Conclusion")
-    s.append(Paragraph("A learned difficulty controller <b>broadened</b> the player's skill but did not "
-                       "<b>deepen</b> it, and added nothing over a three-line rule or random levels.", CALLOUT))
+    s.append(Paragraph("A learned controller broadened skill but did not deepen it. Even on a target too hard to "
+                       "learn directly, only the rule's ladder showed a gain, and only when it reached the target.",
+                       CALLOUT))
     s += bullets([
-        "Skill is level-specific: practice on one level barely helps another, so a curriculum mostly "
-        "<i>divides</i> practice time.",
-        "Medium (and even Hard) is learnable from scratch, so starting easy only delays practice.",
-        "Within one run a teacher cannot see which level helps: practice effects are far smaller than score "
-        "noise.",
+        "<b>Main levels:</b> Medium is learnable directly and skill is level-specific, so a curriculum only "
+        "<i>divides</i> practice: broader skill, not deeper.",
+        f"<b>Very Hard:</b> the ladder's gain is suggestive, not conclusive (p = {VH['rule_p']} with "
+        f"{VH['n']} seeds); it depends on reaching the target in time.",
+        "<b>The learned teacher</b> followed its band reward, not progress: it left the target when doing "
+        "well and stayed when failing.",
     ])
-    s.append(Paragraph("<b>Planned:</b> a target level too hard to learn directly, where a curriculum should "
-                       "matter; fewer, longer teacher decisions so that progress is measurable; difficulty "
-                       "settings that share skills.", BODY))
+    s.append(Paragraph("<b>Planned:</b> more Very Hard seeds; a teacher rewarded for staying on the target.",
+                       BODY))
     s.append(Paragraph("References", H2))
     for ref in [
         "[1] Mnih et al., Human-level control through deep RL, Nature 2015.",

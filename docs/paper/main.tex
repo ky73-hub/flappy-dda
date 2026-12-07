@@ -39,8 +39,11 @@ Hard. The Q-learning controller was statistically indistinguishable from the rul
 learned to raise the difficulty but mostly not to lower it. A follow-up player trained only on Hard reached 37.7
 pipes on Hard but under one pipe on Easy and Medium: skill barely transferred between levels, so the adaptive
 schedules mostly divided practice time. Follow-up controllers (a corrected Q-learning reward, a
-learning-progress teacher, and a teacher rewarded directly for Medium progress) did no better, and choosing the level at random matched both adaptive controllers. In this setting, learned difficulty adjustment broadened the player's
-skill without deepening it.
+learning-progress teacher, and a teacher rewarded directly for Medium progress) did no better, and choosing the level at random matched both adaptive controllers. With a target that fixed training could not learn
+(a 200~px gap reached through a gap-only ladder), the rule raised the mean score on the target from 7.5 to 11.6
+pipes over ten seeds, but not significantly ($p=0.13$) and only in runs that reached the target and stayed; the
+learned controller and random levels gained nothing (7.1). In this setting, learned difficulty adjustment
+broadened the player's skill without deepening it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -69,7 +72,8 @@ choosing easier games for itself.
 
 The contribution is a controlled, matched-budget comparison rather than a new algorithm: a minimal learned
 teacher against both fixed difficulty and a threshold rule, with a fair common evaluation, a full account of
-what was tried, and the controller's decisions analysed directly. The question matters beyond games:
+what was tried, the controller's decisions analysed directly, and a follow-up with a target that fixed training
+cannot learn. The question matters beyond games:
 adaptive training tasks appear in simulation, robotics and educational software, and it is useful to know
 when a learned teacher is worth its added complexity.
 
@@ -381,6 +385,62 @@ Target progress & 38.0 (.024) & 2.8 (.008) & 1.02 (.12) & 60 \\
 \end{tabular}
 \end{table}
 
+\subsection{A target too hard to learn directly}\label{sec:veryhard}
+A curriculum should help most when the target cannot be learned directly, which is not true of Medium or Hard.
+We tested this premise in a follow-up designed after the results above. The levels form a gap-only ladder at
+Hard's 550~px spacing, so that skills can carry over between them: L1 300~px, L2 260~px (Hard's gap) and L3
+200~px (``Very Hard'', the target). The exact oracle found a 200~px gap winnable on 29 of 30 seeds. In a pilot
+with four seeds, fixed training learned a 220~px gap directly (10--19 pipes) but not a 200~px gap (0--8), so
+200~px became the target; the 200~px pilot runs are fixed seeds 0--3. We compared fixed Very Hard training,
+the rule, the Q-learning controller and random levels, ten seeds each (seeds 5--9 run after seeds 0--4), with
+the same budget, band and held-out evaluation (Table~\ref{tab:veryhard}, Fig.~\ref{fig:veryhard}).
+\begin{itemize}
+\item The rule raised the mean Very Hard score from 7.5 to 11.6 pipes, but the difference is not significant
+($p=0.13$). The first five seeds suggested a clear gain (15.1 vs 7.1, $p=0.048$); seeds 5--9 alone gave 8.2 vs
+7.9.
+\item The rule's gain depended on reaching the target. Its six runs that spent at least 80\% of the last 300k
+frames on Very Hard averaged 15.8 pipes; the other four averaged 5.3 (one reached Very Hard only at 992k
+frames). Across all 30 adaptive runs, late time on Very Hard correlated with the final score ($r=0.70$). This
+is exploratory and partly circular: the rule stays on Very Hard only while the player stays in or above the
+band.
+\item Q-learning and random levels gained nothing on Very Hard (both 7.1, $p=0.84$); the rule was ahead of both
+($p=0.10$ and $p=0.09$). The Q-controller spent only 22\% of training on Very Hard, and there its decisions were
+the reverse of the rule's: inside the band it moved easier 76\% of the time (rule: 5\%), and below the band it
+stayed 81\% of the time (rule: 0\%). Its band reward does not depend on the level, so an easier level that
+keeps the player in the band pays as much as the target; below the band, as on the main levels, every move pays
+0 and switching costs 0.1.
+\item Every adaptive schedule played the two easier levels far better than fixed Very Hard training (22--32
+versus 9--10 pipes, $p\le0.036$).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Very Hard ladder: mean held-out pipes over ten seeds ($p$ against fixed Very Hard) and share of
+training frames on Very Hard.}
+\label{tab:veryhard}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+Condition & Very Hard & L1 (300) & L2 (260) & \% VH \\
+\midrule
+Fixed Very Hard & 7.5 & 9.3 & 9.6 & 100 \\
+Rule-based & \textbf{11.6} (.13) & 25.6 (.008) & 22.9 (.008) & 34 \\
+Q-learning & 7.1 (.84) & 30.6 (${<}$.001) & 21.6 (.036) & 22 \\
+Random level & 7.1 (.84) & 31.8 (${<}$.001) & 25.9 (.002) & 23 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/veryhard.pdf}
+\caption{Very Hard ladder (ten seeds per condition). Left: final held-out score on Very Hard per seed, with the
+mean and 95\% CI. Right: greedy score on Very Hard during training (rolling mean of four evaluations per run,
+mean over runs).}
+\label{fig:veryhard}
+\end{figure*}
+
 % ======================================================================================================
 \section{Discussion and Conclusion}
 
@@ -389,11 +449,16 @@ player on Easy, move it up as it improved, and end with a better Medium player t
 start on Easy and did move up, but it did not produce a better Medium player, did not learn Hard (although Hard
 is learnable directly), and did not beat a three-line rule or a random choice of level. In this setting, learned difficulty adjustment \emph{broadened} the player's skill
 (far better on Easy, slightly better on Hard) without \emph{deepening} it. This is the ``no clear benefit''
-outcome the proposal anticipated, and it is informative.
+outcome the proposal anticipated, and it is informative. Even with a target that could not be learned directly
+(Section~\ref{sec:veryhard}), only the rule's ladder showed a gain, it was not significant, and it appeared
+only in runs that reached the target.
 
 \textbf{How the design shaped the results.}
 (i)~A curriculum helps when the target is too hard to learn directly, but a DQN learns Medium from scratch
-(10 pipes by about 325k frames), so starting on Easy only delayed Medium practice.
+(10 pipes by about 325k frames), so starting on Easy only delayed Medium practice. When we made the target
+too hard to learn directly, the rule's ladder raised the mean target score by about half, with large variation
+between seeds: it helped in runs that climbed to the target early and stayed, and not in runs that got there
+late.
 (ii)~The DQN's skill is specific to the levels it practises: Medium-only players fail on wider gaps, and
 adaptive players are good at what they spent time on; players trained only on Hard cannot play the easier levels
 at all. With so little transfer, a curriculum cannot build on earlier levels and mostly divides practice time
@@ -403,13 +468,16 @@ averages that are noisy (exploration still ends some episodes early), while the 
 policies are barely more consistent than chance, and what it adds over the rule is mostly extra switching.
 (iv)~The player tolerates switching: doubling it had no measurable cost, so the penalty matters for
 readability, not learning.
-(v)~Adaptation itself added nothing measurable: random levels did as well as both controllers, and a controller
-that tracked its band better (Q-learning v2) did not help. Keeping the player challenged does not improve a level it is not practising.
+(v)~On the main levels adaptation itself added nothing measurable: random levels did as well as both
+controllers, and a controller that tracked its band better (Q-learning v2) did not help. On the Very Hard
+ladder the rule was ahead of random levels by 4.5 pipes ($p=0.09$), so adaptation may matter there. Keeping the player challenged does not improve a level it is not practising.
 (vi)~Even the right objective cannot be learned within one run: a teacher rewarded directly for Medium progress
 faced a signal about 150 times smaller than its measurement noise.
 
 \textbf{Implications.} A learned teacher is worth its complexity only if the target task is hard to learn
-directly and the teacher receives enough informative decisions; otherwise a threshold rule does as well.
+directly, the teacher receives enough informative decisions, and its objective values practice on the target;
+otherwise a threshold rule does as well. A band reward that ignores the level let our Q-controller leave the
+target whenever an easier level also kept the player in the band.
 Evaluating on fixed common settings was essential: judged on the levels they chose, the adaptive conditions
 would have looked strong.
 
@@ -418,8 +486,9 @@ small game, three levels, one player architecture and an AI rather than human pl
 large effects, and DQN scores fluctuate strongly between checkpoints; we mitigate this with many checkpoints
 and held-out seeds. One band and one window size were used in the main comparison.
 
-\textbf{Future directions.} A target that cannot be learned directly within the budget (for example a harder
-Hard); fewer, longer teacher decisions so that the effect of practice exceeds measurement noise, or a teacher
+\textbf{Future directions.} More seeds for the Very Hard ladder, where the rule's gain is suggestive but not
+significant; a teacher whose reward values reaching and staying on the target rather than the band; fewer,
+longer teacher decisions so that the effect of practice exceeds measurement noise, or a teacher
 trained across many runs; difficulty settings that share skills (gradual changes of gap and spacing);
 more decisions per run, for example deciding every episode or carrying the table across runs; and more seeds to
 resolve differences of a few pipes.

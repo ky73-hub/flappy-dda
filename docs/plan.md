@@ -467,7 +467,23 @@ These are reported separately from the pre-planned comparison.
   - **Transfer at shared spacing:** some 220-trained players also played the wider gaps well (25–37 pipes),
     unlike the main levels, whose spacing differs.
   - **Main:** fixed target vs rule vs Q-learning (v1, the proposed architecture) vs random level, 5 seeds
-    each, on the ladder.
+    each, on the ladder. Seeds 5–9 added on request (`results/phase6_more`); 10 seeds is the reported analysis.
+  - **Outcome (2026-12-07, 10 seeds; report section 6.7, `docs/results/summary_veryhard.csv`).**
+    - Very Hard (held-out mean pipes): fixed 7.5, rule 11.6 (p = 0.13), Q-learning 7.1 (p = 0.84), random 7.1
+      (p = 0.84). Rule vs Q-learning p = 0.10, vs random p = 0.09.
+    - The 5-seed result (rule 15.1 vs 7.1, p = 0.048) did not replicate: seeds 5–9 alone give rule 8.2 vs fixed 7.9.
+    - The rule's gain comes from runs that reached L3 and stayed. The 6 runs with ≥ 80% of the last 300k frames
+      on L3 averaged 15.8; the other 4 averaged 5.3 (seed 9 reached L3 only at 992k frames). Across adaptive runs,
+      late L3 share vs score r = 0.70. This is partly circular: the rule stays on L3 only while the player is in
+      or above the band.
+    - Q-learning on L3: inside the band it moved easier 76% (rule 5%); below the band it stayed 81% (rule 0%). It
+      spent 22% of training on L3. Its band reward does not depend on the level.
+    - Easier levels: every adaptive condition is far better (22–32 vs 9–10 pipes, p ≤ 0.036).
+    - **Write-up (provisional, for review):** the poster, paper and report present this honestly as suggestive,
+      not significant. The conclusion callout became "broadened skill but did not deepen it; even on a target
+      too hard to learn directly, only the rule's ladder showed a gain, and only when it reached the target"
+      in place of the planned "a three-line rule captures it, the Q-controller doesn't". On the poster, the
+      demo moved to column 2 to make room.
 
 ### Findings to carry forward
 
