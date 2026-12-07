@@ -1,0 +1,16 @@
+# Follow-up (designed after the Phase 5 follow-ups): target-progress teacher. It picks the level whose practice
+# most improves the greedy player's score on the target level (Medium), measured by 8 probe episodes after each
+# window (probe seeds disjoint from training and evaluation; probes are not trained on or counted in the budget).
+base: train_medium.yaml
+
+train:
+  controller: target
+  controller_params:
+    target: medium
+    window: 5
+    start_level: easy
+    alpha: 0.3
+    epsilon: 0.1
+    q_init: 0.1
+    probe_seeds: 8
+    probe_max_pipes: 30

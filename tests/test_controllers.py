@@ -188,6 +188,29 @@ def test_random_level_controller_is_seeded_and_uses_all_levels():
     assert run(1) == run(1) and set(run(1)) == set(LEVELS)
 
 
+def test_target_progress_prefers_the_level_that_improves_the_target():
+    from flappy_dda.difficulty import TargetProgressController
+    c = TargetProgressController(window=1, epsilon=0.0, alpha=0.5, seed=0)
+    score = {"v": 0.0}
+    c.set_probe(lambda: score["v"])
+    picks = []
+    for _ in range(60):
+        lvl = c.select()
+        picks.append(lvl)
+        if lvl == "hard":  # only practising Hard improves the target score
+            score["v"] += 1.0
+        c.observe(ep(lvl, 1))
+    assert set(picks[:10]) >= {"easy", "hard"}  # optimistic values make it try levels early
+    assert picks[-20:].count("hard") >= 15
+
+
+def test_target_progress_requires_a_probe():
+    from flappy_dda.difficulty import TargetProgressController
+    c = TargetProgressController(window=1)
+    with pytest.raises(RuntimeError):
+        c.observe(ep("easy", 1))
+
+
 # ------------------------------------------------------------------ action repeat
 
 
@@ -232,7 +255,7 @@ SMOKE = ["train.total_steps=3000", "train.eval_interval=1500", "train.eval_seeds
          "dqn.learning_starts=200", "dqn.buffer_size=1000"]
 
 
-@pytest.mark.parametrize("controller", ["rule", "qlearn", "qlearn_v2", "lp", "random"])
+@pytest.mark.parametrize("controller", ["rule", "qlearn", "qlearn_v2", "lp", "random", "target"])
 def test_training_with_adaptive_controller(tmp_path, controller):
     cfg = load_config(REPO_ROOT / "configs" / "train_medium.yaml", SMOKE + [
         f"train.controller={controller}", "train.controller_params={low: 0.5, high: 2, window: 3}"])

@@ -17,14 +17,17 @@ import torch
 
 from flappy_dda.config import load_presets, make_env
 from flappy_dda.difficulty import (FixedController, LearningProgressController, QLearningController,
-                                   QLearningV2Controller, RandomLevelController, RuleBasedController)
-from flappy_dda.evaluation import eval_seeds, evaluate_greedy, summarize
+                                   QLearningV2Controller, RandomLevelController, RuleBasedController,
+                                   TargetProgressController)
+from flappy_dda.evaluation import EVAL_SEED_BASE, eval_seeds, evaluate_greedy, summarize
 from flappy_dda.player import DQNAgent, DQNConfig
 from flappy_dda.utils import EpisodeLogger, seed_everything
 
+PROBE_SEED_OFFSET = 2_000_000  # re-evaluation uses EVAL_SEED_BASE + 1_000_000 + i
+
 TRAIN_DEFAULTS: dict[str, Any] = {
     "total_steps": 500_000,
-    "controller": "fixed",  # fixed | rule | qlearn | qlearn_v2 | lp | random
+    "controller": "fixed",  # fixed | rule | qlearn | qlearn_v2 | lp | random | target
     "fixed_preset": "medium",
     "controller_params": {},  # kwargs for RuleBasedController / QLearningController
     "max_episode_pipes": 200,  # training episodes are truncated here (bootstrapping continues)
@@ -50,6 +53,8 @@ def make_controller(train_cfg: dict[str, Any], seed: int):
         return LearningProgressController(**{"seed": seed, **params})
     if kind == "random":
         return RandomLevelController(**{"seed": seed, **params})
+    if kind == "target":
+        return TargetProgressController(**{"seed": seed, **params})
     raise ValueError(f"Unknown controller {kind!r}")
 
 
@@ -67,6 +72,18 @@ def train(cfg: dict[str, Any], run_dir: Path, progress: bool = True) -> list[dic
     agent = DQNAgent(env.observation_space.shape[0], env.action_space.n, DQNConfig.from_dict(cfg.get("dqn")), seed=seed)
     controller = make_controller(tc, seed)
     seeds_eval = eval_seeds(tc["eval_seeds"])
+    if hasattr(controller, "set_probe"):
+        # Probe episodes: greedy, on the controller's target level, with seeds disjoint from training,
+        # in-training evaluation and re-evaluation seeds. They are not trained on and not counted in the budget.
+        probe_seeds = [EVAL_SEED_BASE + PROBE_SEED_OFFSET + i for i in range(controller.probe_seeds)]
+        target = {controller.target: presets[controller.target]}
+
+        def probe() -> float:
+            eps = evaluate_greedy(agent.q_values, lambda: make_env(cfg), target, probe_seeds,
+                                  controller.probe_max_pipes)
+            return float(np.mean([e.pipes for e in eps]))
+
+        controller.set_probe(probe)
     ckpt_dir = run_dir / "checkpoints"
     ckpt_dir.mkdir(exist_ok=True)
 

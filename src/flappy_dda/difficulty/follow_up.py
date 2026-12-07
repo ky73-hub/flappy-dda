@@ -156,3 +156,57 @@ class RandomLevelController(WindowedController):
 
     def decide(self, window: Window) -> str:
         return LEVELS[int(self.rng.integers(len(LEVELS)))]
+
+
+class TargetProgressController(WindowedController):
+    """Pick the level whose practice most improves the player's greedy score on a *target* level.
+
+    After each window at level L, the player is probed: a few greedy episodes on the target level with fixed
+    probe seeds (disjoint from training and evaluation seeds, not trained on and not counted in the frame
+    budget). The reward credited to L is the change in log(1 + mean probe pipes) since the previous probe. Each
+    level's value is an exponential average of its rewards (``alpha``); the next level is the argmax, with
+    probability ``epsilon`` of a uniformly random level. Values start at ``q_init`` (optimistic), so every
+    level gets tried early. The probe function is supplied by the training loop through ``set_probe``.
+
+    Unlike the other controllers, this one gets information beyond the training episodes: the probe scores.
+    """
+
+    def __init__(self, target: str = "medium", window: int = 5, start_level: str = "easy", alpha: float = 0.3,
+                 epsilon: float = 0.1, q_init: float = 0.1, probe_seeds: int = 8, probe_max_pipes: int = 30,
+                 seed: int = 0, **_ignored: Any):
+        super().__init__(window, start_level)
+        if target not in LEVELS:
+            raise ValueError(f"target must be one of {LEVELS}")
+        self.target, self.alpha, self.epsilon = target, alpha, epsilon
+        self.probe_seeds, self.probe_max_pipes = probe_seeds, probe_max_pipes
+        self.rng = np.random.default_rng(seed)
+        self.value = {lv: float(q_init) for lv in LEVELS}
+        self.probe = None
+        self.last_score: float | None = None
+        self.last_probe = float("nan")
+        self.last_reward = 0.0
+
+    def set_probe(self, fn) -> None:
+        """``fn()`` returns the greedy player's mean pipes on the target level over the probe seeds."""
+        self.probe = fn
+
+    def decide(self, window: Window) -> str:
+        if self.probe is None:
+            raise RuntimeError("TargetProgressController needs set_probe() before training")
+        self.last_probe = float(self.probe())
+        score = math.log1p(self.last_probe)
+        if self.last_score is not None:
+            self.last_reward = score - self.last_score
+            self.value[window.level] += self.alpha * (self.last_reward - self.value[window.level])
+        self.last_score = score
+        if self.rng.random() < self.epsilon:
+            return LEVELS[int(self.rng.integers(len(LEVELS)))]
+        vals = np.array([self.value[lv] for lv in LEVELS])
+        return LEVELS[int(self.rng.choice(np.flatnonzero(vals == vals.max())))]
+
+    def log_fields(self) -> dict[str, Any]:
+        return {**super().log_fields(), "ctrl_reward": round(self.last_reward, 4),
+                "ctrl_probe": round(self.last_probe, 3)}
+
+    def state_dict(self) -> dict[str, Any]:
+        return {**super().state_dict(), "value": dict(self.value), "target": self.target}
