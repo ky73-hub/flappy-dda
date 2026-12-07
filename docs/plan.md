@@ -449,7 +449,11 @@ These are reported separately from the pre-planned comparison.
   - The learning-progress teacher stays on Easy (Medium 3.2).
   - Random levels match rule and Q-learning on every score.
   - Conclusion: the controller's objective is the limit, not how well the controller pursues it.
-  - Next idea, not run: reward the teacher for progress on the target level.
+- **Target-progress teacher (2026-12-07, requested by the user).** Each window it is rewarded by the change
+  in a greedy Medium probe score (8 seeds, not counted in the budget). Result: Medium 2.8, the worst of
+  all conditions.
+  - The per-window signal (about 0.002, log scale) is far below the probe noise (SD 0.3–0.47).
+  - Rewards are anticorrelated (lag-1 r ≈ −0.4), so the teacher chases noise.
 
 ### Findings to carry forward
 

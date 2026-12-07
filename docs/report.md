@@ -327,7 +327,7 @@ seeds 0–4. The ten-seed numbers come from the same held-out re-evaluation (res
 
 ### 6.6 Follow-up controllers: can the controller be fixed?
 
-These three controllers were designed after seeing the results above, so they are exploratory. Each was run with 5 seeds (0–4), the
+These four controllers were designed after seeing the results above, so they are exploratory. Each was run with 5 seeds (0–4), the
 same budget and the same held-out evaluation (`docs/results/summary_followup.csv`). The code is in
 [`follow_up.py`](../src/flappy_dda/difficulty/follow_up.py).
 - **Q-learning v2 (graded reward).** This version targets the reason the first controller did not back off:
@@ -340,6 +340,12 @@ same budget and the same held-out evaluation (`docs/results/summary_followup.csv
   log(1 + mean pipes) is changing fastest (smoothed per level, ε = 0.1).
 - **Random level.** A uniformly random level for every 5-episode window. This control has variety but no
   adaptation.
+- **Target-progress teacher.** Rewarded directly for what we care about: improvement on Medium.
+  - After each window it plays 8 greedy Medium probe games. They use seeds disjoint from training and
+    evaluation, the player does not learn from them, and they are not counted in the budget.
+  - It credits the level just practised with the change in log(1 + mean probe pipes).
+  - It picks the level with the best running average (α = 0.3, ε = 0.1, optimistic start).
+  - Unlike the others, it gets extra information: the probe scores.
 
 | Condition | Easy | Medium | Hard | Frames E / M / H | Switches |
 |---|---|---|---|---|---|
@@ -349,6 +355,7 @@ same budget and the same held-out evaluation (`docs/results/summary_followup.csv
 | Q-learning v2 | 41.7, p = 0.032 | 7.1, p = 0.040 | 0.85, p = 0.056 | 65 / 31 / 3% | 177 |
 | Learning progress | 50.2, p = 0.024 | 3.2, p = 0.008 | 0.64, p = 0.32 | 78 / 17 / 6% | 72 |
 | Random level | 58.9, p = 0.008 | 9.1, p = 0.21 | 1.06, p = 0.024 | 65 / 24 / 10% | 268 |
+| Target progress | 38.0, p = 0.024 | 2.8, p = 0.008 | 1.02, p = 0.12 | 60 / 23 / 17% | 92 |
 
 *Mean held-out pipes over 5 seeds; p against fixed Medium (exact permutation test).*
 
@@ -369,6 +376,22 @@ same budget and the same held-out evaluation (`docs/results/summary_followup.csv
 
   Random levels give the same broad Easy and Hard gains and the same Medium cost. These gains come from
   *training on several levels*, not from *choosing the levels adaptively*.
+- **The target-progress teacher was worst on Medium** (2.8 pipes, p = 0.008; below Q-learning and random
+  levels, both p = 0.008). Its reward signal shows why:
+  - **Tiny signal.** Over a run, the Medium probe score rose by about 0.001–0.004 (log scale) per 5-game
+    window on average.
+  - **Much larger noise.** The window-to-window changes had a standard deviation of 0.31–0.47, more than
+    100 times the average gain (about 150 times overall).
+  - **No level stood out.** The mean reward after Easy, Medium and Hard windows differed by less than 0.05 in
+    every run.
+  - **It chased noise.** Consecutive rewards were negatively correlated (lag-1 autocorrelation −0.36 to
+    −0.47, close to the −0.5 expected when differencing pure noise). A level practised just after a lucky
+    probe was penalised whatever it did.
+
+  The teacher therefore wandered. In one run 78% of its games in the last third of training were on Hard; in
+  another, 82% were on Easy. Its final values favoured different levels in different runs. Within one 1M-frame run, the effect
+  of five games of practice on any level is far below what a probe can measure. Even a teacher with the
+  right objective cannot learn which level helps.
 
 ## 7. Discussion
 
@@ -399,15 +422,16 @@ a learned teacher is worth its complexity.
    cost, so the penalty matters for readability, not for learning.
 5. **Adaptation itself added nothing measurable.** Random levels did as well as both adaptive controllers
    (Section 6.6). A controller that tracks its objective better (v2) or chases learning progress did not
-   help either. The limit is the objective, not how well the controller follows it. Keeping the player
-   "challenged" does not make it better at a level it is not practising.
+   help either. Keeping the player "challenged" does not make it better at a level it is not practising.
+6. **Even the right objective cannot be learned within one run.** A teacher rewarded directly for Medium
+   progress faced a signal about 150 times smaller than the noise in its measurements. Within one run there
+   is not enough information to discover which level helps.
 
 **What would give a learned teacher a better chance?**
 - **Harder targets.** A target task that cannot be learned directly within the budget, for example
   training for Hard or a harder Hard.
-- **A teacher rewarded for progress on the target level** (for example, held-out Medium score), instead of
-  a band or the progress on the level it chose. The learning-progress teacher we tried (Section 6.6) followed
-  noise on Easy.
+- **Fewer, longer teacher decisions**, so that the effect of practice exceeds measurement noise (Section
+  6.6). Alternatively, a teacher trained across many runs instead of within one.
 - **More decisions per run**, for example deciding every episode, or a teacher whose table carries over
   between runs.
 - **Longer budgets and more seeds.** Five seeds can only detect large effects; the Medium differences here

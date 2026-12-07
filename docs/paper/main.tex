@@ -38,8 +38,8 @@ schedules produced much stronger play on Easy (73.6 and 47.2 versus 14.6 pipes) 
 Hard. The Q-learning controller was statistically indistinguishable from the rule; its decision logs show it
 learned to raise the difficulty but mostly not to lower it. A follow-up player trained only on Hard reached 37.7
 pipes on Hard but under one pipe on Easy and Medium: skill barely transferred between levels, so the adaptive
-schedules mostly divided practice time. Follow-up controllers (a corrected Q-learning reward and a
-learning-progress teacher) did no better, and choosing the level at random matched both adaptive controllers. In this setting, learned difficulty adjustment broadened the player's
+schedules mostly divided practice time. Follow-up controllers (a corrected Q-learning reward, a
+learning-progress teacher, and a teacher rewarded directly for Medium progress) did no better, and choosing the level at random matched both adaptive controllers. In this setting, learned difficulty adjustment broadened the player's
 skill without deepening it.
 \end{abstract}
 
@@ -230,7 +230,7 @@ seeds per level and capped at 100 pipes: 500 episodes per run and level. We repo
 are compared, so $p$-values are descriptive. Training is deterministic given the seed: re-running a
 configuration reproduces its logs exactly. After seeing these results we added a \emph{fixed Hard} condition
 (five seeds) to test whether Hard can be learned directly; it is reported separately. We also later trained seeds 5--9 of the three main conditions as a replication
-(Section~\ref{sec:replication}) and three follow-up controllers (Section~\ref{sec:followup}).
+(Section~\ref{sec:replication}) and four follow-up controllers (Section~\ref{sec:followup}).
 
 % ======================================================================================================
 \section{Results}
@@ -331,7 +331,7 @@ permutation tests over all 184{,}756 relabellings) gives the same picture.
 $p=0.04$). The rule's gain is no longer significant ($p=0.35$).
 \end{itemize}
 
-\textbf{Follow-up controllers.}\label{sec:followup} After seeing these results we tested three more
+\textbf{Follow-up controllers.}\label{sec:followup} After seeing these results we tested four more
 controllers (five seeds each, same budget and evaluation; Table~\ref{tab:followup}).
 \begin{itemize}
 \item \emph{Q-learning v2}: graded reward, i.e., outside the band, minus the relative distance to it, capped at 1;
@@ -340,6 +340,9 @@ reward outside the band.
 \item A \emph{learning-progress} teacher~\cite{matiisen2017tscl}: it picks the level whose
 $\log(1+\text{pipes})$ changes fastest.
 \item A \emph{random level} for every window: variety without adaptation.
+\item A \emph{target-progress} teacher: after each window, eight greedy Medium probe games (on held-out seeds,
+not trained on and not counted in the budget) measure the player; the level just practised is credited with the
+change in $\log(1+\text{pipes})$.
 \end{itemize}
 Results:
 \begin{itemize}
@@ -350,6 +353,10 @@ score fell below fixed Medium (7.1, $p=0.040$).
 Medium (3.2, $p=0.008$).
 \item Random levels matched the rule and Q-learning on every score ($p\ge0.22$). The gains on Easy and Hard come
 from training on several levels, not from choosing them adaptively.
+\item The target-progress teacher was worst on Medium (2.8, $p=0.008$). The probe score rose by only about 0.002
+(log scale) per window on average, against window-to-window noise with a standard deviation of 0.31--0.47.
+Consecutive rewards were anticorrelated (lag-1 $r\approx-0.4$), as expected when chasing noise. The levels'
+values never separated, and the teacher wandered between levels.
 \end{itemize}
 
 \begin{table}[t]
@@ -369,6 +376,7 @@ Q-learning & 47.2 (.032) & 9.3 (.29) & 0.96 (.024) & 47 \\
 Q-learning v2 & 41.7 (.032) & 7.1 (.040) & 0.85 (.056) & 65 \\
 Learning progress & 50.2 (.024) & 3.2 (.008) & 0.64 (.32) & 78 \\
 Random level & 58.9 (.008) & 9.1 (.21) & 1.06 (.024) & 65 \\
+Target progress & 38.0 (.024) & 2.8 (.008) & 1.02 (.12) & 60 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -396,8 +404,9 @@ policies are barely more consistent than chance, and what it adds over the rule 
 (iv)~The player tolerates switching: doubling it had no measurable cost, so the penalty matters for
 readability, not learning.
 (v)~Adaptation itself added nothing measurable: random levels did as well as both controllers, and a controller
-that tracked its band better (Q-learning v2) did not help. The limit is the controller's objective, not how well
-it is pursued: keeping the player challenged does not improve a level it is not practising.
+that tracked its band better (Q-learning v2) did not help. Keeping the player challenged does not improve a level it is not practising.
+(vi)~Even the right objective cannot be learned within one run: a teacher rewarded directly for Medium progress
+faced a signal about 150 times smaller than its measurement noise.
 
 \textbf{Implications.} A learned teacher is worth its complexity only if the target task is hard to learn
 directly and the teacher receives enough informative decisions; otherwise a threshold rule does as well.
@@ -410,8 +419,8 @@ large effects, and DQN scores fluctuate strongly between checkpoints; we mitigat
 and held-out seeds. One band and one window size were used in the main comparison.
 
 \textbf{Future directions.} A target that cannot be learned directly within the budget (for example a harder
-Hard); a teacher rewarded for the player's progress on the \emph{target} level rather than for a band or for
-progress on the level it chose; difficulty settings that share skills (gradual changes of gap and spacing);
+Hard); fewer, longer teacher decisions so that the effect of practice exceeds measurement noise, or a teacher
+trained across many runs; difficulty settings that share skills (gradual changes of gap and spacing);
 more decisions per run, for example deciding every episode or carrying the table across runs; and more seeds to
 resolve differences of a few pipes.
 

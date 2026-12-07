@@ -183,6 +183,7 @@ def content() -> list:
         ["Q-learning", "47%", "41%", "12%", "164"],
         ["Q v2, graded*", "65%", "31%", "3%", "177"],
         ["Random level*", "65%", "24%", "10%", "268"],
+        ["Target progress*", "60%", "23%", "17%", "92"],
     ], [COL_W * 0.32, COL_W * 0.15, COL_W * 0.17, COL_W * 0.15, COL_W * 0.21]))
     s.append(Paragraph("Share of training frames per level, and level switches per run (means over 5 seeds).",
                        SMALL))
@@ -195,11 +196,11 @@ def content() -> list:
         ["Fixed Medium", "14.6", "<b>13.0</b>", "0.46"],
         ["Rule", "<b>73.6</b> (p=.008)", "9.9 (p=.39)", "0.86 (p=.06)"],
         ["Q-learning", "47.2 (p=.03)", "9.3 (p=.29)", "0.96 (p=.02)"],
-        ["Q, no penalty", "63.1 (p=.02)", "11.0 (p=.42)", "1.07 (p=.02)"],
         ["Fixed Hard*", "0.16", "0.34", "<b>37.7</b> (p=.008)"],
         ["Q v2, graded*", "41.7 (p=.03)", "7.1 (p=.04)", "0.85 (p=.06)"],
         ["Learn. progress*", "50.2 (p=.02)", "3.2 (p=.008)", "0.64 (p=.32)"],
         ["Random level*", "58.9 (p=.008)", "9.1 (p=.21)", "1.06 (p=.02)"],
+        ["Target progress*", "38.0 (p=.02)", "2.8 (p=.008)", "1.02 (p=.12)"],
     ], [COL_W * 0.31, COL_W * 0.24, COL_W * 0.23, COL_W * 0.22]))
     s.append(Paragraph("Means over 5 seeds; p vs fixed Medium (exact permutation test). *Follow-up run added "
                        "after the main comparison. With 10 seeds the main results hold (Easy p ≤ .009, Medium p ≥ .28).", SMALL))
@@ -241,6 +242,8 @@ def content() -> list:
         "<b>Learning-progress teacher [4]:</b> stayed on Easy 78% of the time; Medium 3.2.",
         "<b>Random level</b> every 5 episodes matched both controllers on every score (p ≥ 0.22): "
         "<b>the adaptation itself added nothing measurable.</b>",
+        "<b>Target-progress teacher</b> (rewarded by the gain in a Medium test score): worst on Medium (2.8). "
+        "One 5-game block moved the test score about 150× less than its noise, so it chased noise.",
     ])
     s += section("Conclusion")
     s.append(Paragraph("A learned difficulty controller <b>broadened</b> the player's skill but did not "
@@ -249,10 +252,12 @@ def content() -> list:
         "Skill is level-specific: practice on one level barely helps another, so a curriculum mostly "
         "<i>divides</i> practice time.",
         "Medium (and even Hard) is learnable from scratch, so starting easy only delays practice.",
+        "Within one run a teacher cannot see which level helps: practice effects are far smaller than score "
+        "noise.",
     ])
-    s.append(Paragraph("<b>Planned:</b> reward the teacher for the player's progress on the target level, not "
-                       "for keeping it in a band; use difficulty settings that share skills (gradual gap and "
-                       "spacing changes).", BODY))
+    s.append(Paragraph("<b>Planned:</b> a target level too hard to learn directly, where a curriculum should "
+                       "matter; fewer, longer teacher decisions so that progress is measurable; difficulty "
+                       "settings that share skills.", BODY))
     s.append(Paragraph("References", H2))
     for ref in [
         "[1] Mnih et al., Human-level control through deep RL, Nature 2015.",
