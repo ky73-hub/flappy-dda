@@ -225,10 +225,65 @@ def decisions_figure(out: Path, conditions: list[tuple[str, str]], low=2, high=8
     plt.close(fig)
 
 
+VH_CONDITIONS = [("Fixed\nVery Hard", "fixed", "#257de0"), ("Rule-based\nladder", "rule", "#f47230"),
+                 ("Q-learning", "qlearn", "#00b894"), ("Random\nlevel", "random", "#ee7fac")]
+VH_ROOTS = ["results/phase6_veryhard", "results/phase6_more"]
+
+
+def veryhard_figure(out: Path, name: str = "veryhard"):
+    """Very Hard follow-up: held-out score on the target per seed, and the target learning curve."""
+    from phase4_report import ci95
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5 * FIG_SCALE, 3.6 * FIG_SCALE + 0.9 * (1 - FIG_SCALE)),
+                                   constrained_layout=True, gridspec_kw={"width_ratios": [1, 1.25]})
+    rng = np.random.default_rng(0)
+    n_seeds = 0
+    for i, (lab, cond, color) in enumerate(VH_CONDITIONS):
+        runs = sorted(d for root in VH_ROOTS for d in glob.glob(f"{root}/p6_vh_{cond}_s*")
+                      if Path(d, "reeval.csv").exists())  # finished and re-evaluated runs only
+        n_seeds = max(n_seeds, len(runs))
+        scores = np.array([pd.read_csv(f"{d}/reeval.csv").query("preset == 'hard'").pipes.mean() for d in runs])
+        ax1.scatter(i + rng.uniform(-0.12, 0.12, len(scores)), scores, s=40, color=color, edgecolor="white",
+                    linewidth=1.5, zorder=3)
+        mean, _, half = ci95(scores)
+        ax1.errorbar(i + 0.3, mean, yerr=half, fmt="o", color=TEXT, markersize=5, capsize=3, linewidth=1.2, zorder=4)
+        curves = pd.concat([pd.read_csv(f"{d}/evals.csv")[["step", "hard_mean_pipes"]]
+                            .assign(run=d, smooth=lambda e: e.hard_mean_pipes.rolling(4, min_periods=1).mean())
+                            for d in runs])
+        g = curves.groupby("step").smooth
+        ax2.plot(g.mean().index, g.mean().values, color=color, linewidth=2, label=lab.replace("\n", " "))
+    short = {"fixed": "Fixed", "rule": "Rule", "qlearn": "Q-learn", "random": "Random"}
+    ax1.set_xticks(range(len(VH_CONDITIONS)),
+                   [c[0] if FIG_SCALE >= 1 else short[c[1]] for c in VH_CONDITIONS], fontsize=9)
+    ax1.set_xlim(-0.5, len(VH_CONDITIONS) - 0.3)
+    ax1.set_ylabel("pipes on Very Hard" if FIG_SCALE < 1 else "held-out pipes on Very Hard", color=TEXT_2)
+    poster = FIG_SCALE < 1
+    ax1.set_title("Final, per seed" if poster else "Final score per seed (mean, 95% CI)", color=TEXT, fontsize=11,
+                  loc="left")
+    ax2.set_title(f"During training ({n_seeds} seeds)" if poster else
+                  f"Score on Very Hard during training (mean of {n_seeds} seeds)", color=TEXT, fontsize=11, loc="left")
+    ax2.set_xlabel("training frames", color=TEXT_2)
+    ax2.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:.0f}k"))
+    ax2.legend(frameon=False, fontsize=9, loc="upper left", handlelength=1.2)
+    for ax in (ax1, ax2):
+        ax.set_ylim(bottom=0)
+        ax.grid(True, axis="y", color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color(GRID)
+        ax.tick_params(colors=TEXT_2, labelsize=9)
+    fig.savefig(out / f"{name}.png", dpi=200, facecolor="white")
+    fig.savefig(out / f"{name}.pdf", facecolor="white")
+    plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=Path("docs/figures"))
     ap.add_argument("--fig-scale", type=float, default=1.0, help="shrink data figures, keeping font sizes")
+    ap.add_argument("--veryhard", action="store_true", help="also draw the Very Hard follow-up figure")
     args = ap.parse_args()
     global FIG_SCALE
     FIG_SCALE = args.fig_scale
@@ -242,6 +297,8 @@ def main():
     if FIG_SCALE < 1:  # poster: rule vs Q-learning only, so the text stays large
         decisions_figure(args.out, [("Rule-based", "results/phase4/p4_rule_s[0-4]_*"),
                                     ("Q-learning", "results/phase4/p4_qlearn_s[0-4]_*")], name="decisions_2")
+    if args.veryhard:
+        veryhard_figure(args.out)
     print(f"wrote {args.out}/presets, system, decisions (.png and .pdf)")
 
 
