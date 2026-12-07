@@ -28,22 +28,18 @@ COMP/ELEC 576: Introduction to Deep Learning, Fall 2026}}
 Game-playing AI agents are usually trained at one fixed difficulty, even though their skill changes greatly
 during training. We test whether a second, small learning agent that chooses the game's difficulty can help a
 deep reinforcement learning (RL) player learn. A Deep Q-Network (DQN) learns a Flappy Bird-style game while a
-27-state tabular Q-learning controller picks Easy, Medium or Hard every five training episodes; difficulty
-changes only the pipe gap and pipe spacing. We compare it with fixed Medium difficulty and a hand-written
-threshold rule (plus an ablation without the controller's switch penalty) at an equal budget of one million
-game frames, five seeds each, and evaluate every player on the same held-out Easy, Medium and Hard games.
-Neither adaptive controller improved performance on Medium, the reference level (13.0 mean pipes for fixed
-training versus 9.9 for the rule and 9.3 for Q-learning), and fixed training reached it faster. Both adaptive
-schedules produced much stronger play on Easy (73.6 and 47.2 versus 14.6 pipes) and a small, consistent gain on
-Hard. The Q-learning controller was statistically indistinguishable from the rule; its decision logs show it
-learned to raise the difficulty but mostly not to lower it. A follow-up player trained only on Hard reached 37.7
-pipes on Hard but under one pipe on Easy and Medium: skill barely transferred between levels, so the adaptive
-schedules mostly divided practice time. Follow-up controllers (a corrected Q-learning reward, a
-learning-progress teacher, and a teacher rewarded directly for Medium progress) did no better, and choosing the level at random matched both adaptive controllers. With a target that fixed training could not learn
-(a 200~px gap reached through a gap-only ladder), the rule raised the mean score on the target from 7.5 to 11.6
-pipes over ten seeds, but not significantly ($p=0.13$) and only in runs that reached the target and stayed; the
-learned controller and random levels gained nothing (7.1). In this setting, learned difficulty adjustment
-broadened the player's skill without deepening it.
+27-state tabular Q-learning controller picks Easy, Medium or Hard every five training episodes. We compare it
+with fixed Medium difficulty and a hand-written threshold rule at an equal budget of one million game frames,
+and evaluate every player on the same held-out games. Neither adaptive controller improved performance on
+Medium, the reference level (13.0 mean pipes for fixed training versus 9.9 for the rule and 9.3 for
+Q-learning), though both produced much stronger play on Easy (73.6 and 47.2 versus 14.6). The Q-learning
+controller was indistinguishable from the rule; it learned to raise the difficulty but mostly not to lower it.
+Skill barely transferred between levels, so the adaptive schedules mostly divided practice time, and three
+follow-up teachers did no better than choosing the level at random. With a target that fixed training could
+not learn (a 200~px gap reached through a gap-only ladder), the rule raised the mean score on the target from
+7.5 to 11.6 pipes over ten seeds, but not significantly ($p=0.13$) and only in runs that reached the target and
+stayed; the learned controller gained nothing. In this setting, learned difficulty adjustment broadened the
+player's skill without deepening it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -53,9 +49,7 @@ deep reinforcement learning, curriculum learning, dynamic difficulty adjustment,
 % ======================================================================================================
 \section{Introduction and Motivation}
 
-Reinforcement learning agents learn by trial and error: they act, receive a reward, and gradually prefer
-actions that led to more reward. In most work the environment's difficulty is fixed for the whole of
-training, even though the agent's ability changes from nothing to expert. A setting that is too hard early on
+In most reinforcement learning work the environment's difficulty is fixed for the whole of training, even though the agent's ability changes from nothing to expert. A setting that is too hard early on
 yields almost only failures, which carry little information; a setting that stays easy later offers little
 left to learn. Game designers face the same mismatch with human players and answer it with \emph{dynamic
 difficulty adjustment} (DDA), which matches challenge to ability~\cite{hunicke2005dda}. Machine learning
@@ -122,9 +116,8 @@ seeds: 10 per level during training, and 100 different held-out seeds per level 
 \textbf{Difficulty presets} (Fig.~\ref{fig:presets}) change only the pipe gap and the horizontal spacing:
 Easy 400/850\,px, Medium 300/720\,px (the original game's default), Hard 260/550\,px. We chose them with an
 exact feasibility oracle that tracks every reachable (height, velocity) state frame by frame and reports
-whether \emph{any} action sequence can clear a pipe sequence. A sweep over gap 240--400\,px and spacing
-400--800\,px showed that tight spacing with a narrow gap can make sequences impossible (consecutive gap
-centres may differ by 400\,px), so all three presets were verified winnable on 30/30 seeds for 100 pipes and
+whether \emph{any} action sequence can clear a pipe sequence. Tight spacing with a narrow gap can make
+sequences impossible, so all three presets were verified winnable on 30/30 seeds for 100 pipes; they are
 strictly ordered by the oracle's mean reachable-set size (12.8k, 9.6k, 6.5k states), a measure of room for
 error. Because spacing changes how many pipes appear per second, we report pipes cleared, not survival time.
 
@@ -167,8 +160,7 @@ window at the same level ($\pm1$ pipe counts as flat). Actions are the next leve
 $+1$ if its mean is inside the band, plus the change in mean pipes since the last window at that level divided
 by 8 (a learning-progress term), minus 0.1 if the level changed. One-step Q-learning uses $\alpha=0.2$,
 $\gamma=0.9$, $\epsilon=0.1$ with random tie-breaking and a zero-initialised table, learned from scratch in
-every run alongside the player. A reward for raw survival would teach the controller to choose Easy forever;
-this one stops paying for Easy once the player is comfortably above the band.
+every run alongside the player.
 \end{enumerate}
 
 % ======================================================================================================
@@ -177,27 +169,14 @@ this one stops paying for Easy once the player is comfortably above the band.
 \subsection{Pilot experiments, including unsuccessful ones}
 
 We froze the player's settings after four pilot rounds at fixed Medium, and the controllers' settings after
-one round (Table~\ref{tab:pilots}). Several choices that looked reasonable failed:
-\begin{itemize}
-\item \textbf{The original game reward failed.} The parent project rewarded $+0.1$ per surviving frame and
-$-5$ for hitting the floor or ceiling. The survival bonus dominated the return and crashing into a pipe ($-1$)
-was ``cheaper'' than the floor, so players cleared under one pipe. The pipe reward fixed this.
-\item \textbf{Uniform random exploration} flaps half the time and pins the bird to the ceiling; staying level
-needs about 1\% flaps. We bias exploratory actions to 10\% flaps.
-\item \textbf{Efficiency tweaks did not pay.} Updating every four decisions ran $3\times$ faster but needed
-about twice the frames; a $4\times$ larger learning rate, a $4\times$ larger buffer and a target sync every
-4k steps gave no gain or were worse.
-\item \textbf{Exploration noise hid the player's skill.} With final $\epsilon=0.05$, one stray flap is usually
-fatal, so training episodes averaged about 1.5 pipes whatever the player's greedy skill (about 10). The
-controllers see training episodes, so they would have been blind. Final $\epsilon=0.01$ raised training
-episodes to 4--7 pipes.
-\item \textbf{A search-based player was a poor difficulty ruler.} A lookahead planner's scores were
-non-monotonic in spacing, and a noisy version crashed within 1--3 pipes; we replaced both with the exact
-feasibility oracle.
-\item \textbf{A $[3, 15]$ target band} kept both controllers on Easy for 80--95\% of training, because training
-episodes rarely average 15 pipes, and Medium skill suffered (3--6 pipes). We used $[2, 8]$, which matches
-what training episodes actually reach.
-\end{itemize}
+one round (Table~\ref{tab:pilots}). Three failures shaped the final design. The parent project's reward
+($+0.1$ per surviving frame, $-5$ for the floor or ceiling) made crashing into a pipe ``cheaper'' than the
+floor, and players cleared under one pipe; a pipe reward fixed this. With final $\epsilon=0.05$, one stray flap
+is usually fatal, so training episodes averaged about 1.5 pipes whatever the player's greedy skill (about 10);
+the controllers, which see training episodes, would have been blind, and $\epsilon=0.01$ raised training
+episodes to 4--7 pipes. A $[3, 15]$ target band kept both controllers on Easy for 80--95\% of training; we used
+$[2, 8]$, which matches what training episodes actually reach. In addition, uniform random exploration flaps
+half the time and pins the bird to the ceiling, so exploratory actions flap only 10\% of the time.
 
 \begin{table}[t]
 \caption{What we tried: pilot runs (2--4 seeds each, 500k--1M frames; full log in the repository), scored by
@@ -212,11 +191,9 @@ Change & Outcome \\
 Original reward ($+0.1$/frame, $-5$ floor) & fails: 0.8 pipes \\
 Pipe reward ($+1$ pipe, $-1$ crash) & works: 12.1 \\
 Update every 4 decisions & needs $2\times$ frames \\
-Learning rate $4\times10^{-4}$ & no gain \\
-Target sync every 4k steps & fails: 1.0 \\
+$4\times$ learning rate or buffer; target sync every 4k & no gain, or worse (1.0 pipes) \\
 Act every 2 frames & best: 14.7 (vs 7.4) \\
 Final $\epsilon$ 0.05 $\rightarrow$ 0.01 & 13.9; training eps.\ 4--7 pipes \\
-Buffer 50k $\rightarrow$ 200k & no reliable gain \\
 Controller band $[3, 15]$ & stuck on Easy; 3--6 on Medium \\
 Controller band $[2, 8]$ & used \\
 \bottomrule
@@ -233,8 +210,8 @@ seeds per level and capped at 100 pipes: 500 episodes per run and level. We repo
 252 relabellings of the ten runs; with five seeds per group the smallest attainable $p$ is 0.008. Many metrics
 are compared, so $p$-values are descriptive. Training is deterministic given the seed: re-running a
 configuration reproduces its logs exactly. After seeing these results we added a \emph{fixed Hard} condition
-(five seeds) to test whether Hard can be learned directly; it is reported separately. We also later trained seeds 5--9 of the three main conditions as a replication
-(Section~\ref{sec:replication}) and four follow-up controllers (Section~\ref{sec:followup}).
+(five seeds), seeds 5--9 of the main conditions as a replication, four follow-up controllers
+(Section~\ref{sec:followup}) and a harder target (Section~\ref{sec:veryhard}); these are reported separately.
 
 % ======================================================================================================
 \section{Results}
@@ -262,14 +239,6 @@ Q, no penalty & 63.1 [34, 93] & 11.0 [8.1, 13.9] & 1.07 [0.79, 1.35] \\
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\textwidth]{figures/final.pdf}
-\caption{Final held-out performance per seed (dots) with the condition mean and 95\% CI (black). Note the
-different scales: everyone is near 1 pipe on Hard.}
-\label{fig:final}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
 \includegraphics[width=0.95\textwidth]{figures/curves.pdf}
 \caption{Greedy evaluation during training (10 seeds per level every 25k frames; rolling mean of four
 evaluations per run; mean of five runs with a 95\% CI band).}
@@ -277,28 +246,24 @@ evaluations per run; mean of five runs with a 95\% CI band).}
 \end{figure*}
 
 \textbf{No gain on the reference level.} Both adaptive controllers finished below fixed Medium on Medium
-(Table~\ref{tab:main}, Fig.~\ref{fig:final}), though every difference lies well within the spread between
+(Table~\ref{tab:main}), though every difference lies well within the spread between
 seeds ($p\geq0.29$). Fixed Medium also learned Medium fastest: its smoothed score first reached 10 pipes at
 325k frames on average (5/5 runs), against 606k for the rule (4/5 runs, $p=0.024$) and 506k for Q-learning
 (4/5 runs). The adaptive runs spent most of their first 300--400k frames on Easy (Fig.~\ref{fig:curves}).
-They had less than half the Medium practice (41--48\% of frames) yet reached 70--85\% of fixed Medium's final
-Medium score, which suggests some transfer from Easy, but not enough to close the gap.
+With less than half the Medium practice (41--48\% of frames) they reached 70--85\% of fixed Medium's final
+Medium score.
 
 \textbf{Much better on Easy.} Every adaptive condition far exceeded fixed Medium on Easy; every rule-based run
 beat every fixed run. Players trained only on Medium generalised poorly to the \emph{easier} setting (14.6
-pipes on Easy against 13.0 on Medium), and across seeds their Easy and Medium scores were inversely related:
-the best Medium player (17.8) scored 5.9 on Easy and the worst (5.6) scored 40.2. Wider gaps and spacing
-produce observations (for example, larger room above and below the bird) that a Medium-only player never saw.
+pipes on Easy against 13.0 on Medium): wider gaps and spacing produce observations (for example, more room
+above and below the bird) that a Medium-only player never saw.
 
 \textbf{A small, consistent gain on Hard.} The adaptive players roughly doubled fixed Medium's Hard score, but
 in absolute terms every condition cleared about one pipe on Hard. Q-learning sent 12\% of training frames to
 Hard against the rule's 2\% ($p=0.008$) with no measurable payoff (0.96 vs 0.86 pipes, $p=0.60$).
 Hard is nevertheless learnable: players trained only on Hard reached 37.7 pipes on Hard (95\% CI
-[16.2, 59.2]; 56\% of episodes reached 20 pipes; every seed beat every other condition, $p=0.008$), but scored
-0.16 on Easy and 0.34 on Medium. Skill is specific to the level practised, in both directions. Note also that
-the ``Hard'' preset, hardest by the oracle's room for error, was not hardest for the learner: Hard-trained
-players scored higher on Hard than Medium-trained players on Medium, plausibly because closer pipes give more
-reward per frame.
+[16.2, 59.2]; every seed beat every other condition, $p=0.008$), but scored 0.16 on Easy and 0.34 on Medium.
+Skill is specific to the level practised, in both directions.
 
 \textbf{Q-learning $\approx$ rule.} A direct Q-learning versus rule test found no significant difference on any
 score (Easy $p=0.10$, Medium $p=0.87$, Hard $p=0.60$). Removing the switch penalty doubled switching (334 vs
@@ -310,11 +275,8 @@ after Easy windows above the band it moved up 93\% of the time, and every seed d
 time. It mostly did not learn to \emph{lower} it: after failing on Medium it backed off only 4\% of the time
 (rule: 100\%), and after failing on Hard 38\%; after Medium windows above the band it moved \emph{easier} 46\%
 of the time. The cause is the zero-initialised table combined with the switch penalty: while nothing is in the
-band, staying (reward 0) beats paying 0.1 to switch. Without the penalty the controller backs off Hard 85\% of
-the time, but also jumps up from a failing Easy 86\% of the time. Across seeds the final greedy policies agree
-with the per-state majority in 65\% of states, only slightly above the 56--59\% expected by chance. A
-demonstration video replays a real training run with the controller's view (logged window, band, Q-values and
-decision) next to the player (see the repository).
+band, staying (reward 0) beats paying 0.1 to switch. Across seeds the final greedy policies agree with the
+per-state majority in 65\% of states, only slightly above the 56--59\% expected by chance.
 
 \begin{figure*}[t]
 \centering
@@ -324,49 +286,33 @@ runs per controller. On Easy ``easier'' is impossible, and on Hard ``harder'' is
 \label{fig:decisions}
 \end{figure*}
 
-\textbf{Replication with ten seeds.}\label{sec:replication} Pooling seeds 5--9 with seeds 0--4 (exact
-permutation tests over all 184{,}756 relabellings) gives the same picture.
-\begin{itemize}
-\item Easy: both controllers are far better than fixed Medium (rule 56.7 vs 21.1 pipes, $p=0.009$; Q-learning
-56.2, $p=0.006$).
-\item Medium: neither differs from fixed Medium (11.6; rule 9.2, $p=0.28$; Q-learning 9.9, $p=0.42$).
-\item Reaching 10 pipes on Medium: both are slower (385k frames vs 622k and 644k).
-\item Hard: Q-learning keeps its small gain (1.02 vs 0.66, $p=0.030$) and is slightly ahead of the rule (0.82,
-$p=0.04$). The rule's gain is no longer significant ($p=0.35$).
-\end{itemize}
+\textbf{Replication with ten seeds.} Pooling seeds 5--9 with seeds 0--4 (exact permutation tests over all
+184{,}756 relabellings) gives the same picture: both controllers remain far better than fixed Medium on Easy
+(56.7 and 56.2 vs 21.1 pipes, $p\le0.009$), no better on Medium (9.2 and 9.9 vs 11.6, $p\ge0.28$) and slower to
+reach 10 pipes on Medium; Q-learning keeps a small gain on Hard (1.02 vs 0.66, $p=0.030$).
 
 \textbf{Follow-up controllers.}\label{sec:followup} After seeing these results we tested four more
-controllers (five seeds each, same budget and evaluation; Table~\ref{tab:followup}).
-\begin{itemize}
-\item \emph{Q-learning v2}: graded reward, i.e., outside the band, minus the relative distance to it, capped at 1;
-relative moves over 9 level-free states; optimistic initial values; no switch penalty. It targets the zero
-reward outside the band.
-\item A \emph{learning-progress} teacher~\cite{matiisen2017tscl}: it picks the level whose
-$\log(1+\text{pipes})$ changes fastest.
-\item A \emph{random level} for every window: variety without adaptation.
-\item A \emph{target-progress} teacher: after each window, eight greedy Medium probe games (on held-out seeds,
-not trained on and not counted in the budget) measure the player; the level just practised is credited with the
-change in $\log(1+\text{pipes})$.
-\end{itemize}
-Results:
+controllers (five seeds each, same budget and evaluation; Table~\ref{tab:followup}): \emph{Q-learning v2}, with a
+graded reward outside the band (minus the relative distance to it), relative moves over 9 level-free states and
+no switch penalty; a \emph{learning-progress} teacher~\cite{matiisen2017tscl} that picks the level whose
+$\log(1+\text{pipes})$ changes fastest; a \emph{random level} for every window; and a \emph{target-progress}
+teacher, which credits the level just practised with the change in a Medium probe score (eight greedy games on
+held-out seeds after each window, not trained on and not counted in the budget). None helped:
 \begin{itemize}
 \item Q-learning v2 now backed off after failing on Hard 64\% of the time (v1: 38\%) and on Medium 32\% (v1:
-4\%). It also moved up from a failing Easy 56\% of the time, because its states omit the level. Its Medium
-score fell below fixed Medium (7.1, $p=0.040$).
-\item The learning-progress teacher followed noisy Easy scores, spent 78\% of training on Easy and was worst on
-Medium (3.2, $p=0.008$).
-\item Random levels matched the rule and Q-learning on every score ($p\ge0.22$). The gains on Easy and Hard come
+4\%), but also moved up from a failing Easy 56\% of the time, because its states omit the level.
+\item The learning-progress teacher followed noisy Easy scores and spent 78\% of training on Easy.
+\item Random levels matched the rule and Q-learning on every score ($p\ge0.22$): the gains on Easy and Hard come
 from training on several levels, not from choosing them adaptively.
-\item The target-progress teacher was worst on Medium (2.8, $p=0.008$). The probe score rose by only about 0.002
-(log scale) per window on average, against window-to-window noise with a standard deviation of 0.31--0.47.
-Consecutive rewards were anticorrelated (lag-1 $r\approx-0.4$), as expected when chasing noise. The levels'
-values never separated, and the teacher wandered between levels.
+\item For the target-progress teacher, the probe score rose by only about 0.002 (log scale) per window on
+average, against window-to-window noise with a standard deviation of 0.31--0.47. Consecutive rewards were
+anticorrelated (lag-1 $r\approx-0.4$): it chased noise.
 \end{itemize}
 
 \begin{table}[t]
 \centering
 \caption{Follow-up controllers: mean held-out pipes over five seeds ($p$ against fixed Medium) and share of
-training frames on Easy.}
+training frames on Easy. Rule and Q-learning are in Table~\ref{tab:main}.}
 \label{tab:followup}
 \small
 \setlength{\tabcolsep}{3pt}
@@ -375,8 +321,6 @@ training frames on Easy.}
 Condition & Easy & Medium & Hard & \% Easy \\
 \midrule
 Fixed Medium & 14.6 & \textbf{13.0} & 0.46 & 0 \\
-Rule-based & 73.6 (.008) & 9.9 (.39) & 0.86 (.063) & 51 \\
-Q-learning & 47.2 (.032) & 9.3 (.29) & 0.96 (.024) & 47 \\
 Q-learning v2 & 41.7 (.032) & 7.1 (.040) & 0.85 (.056) & 65 \\
 Learning progress & 50.2 (.024) & 3.2 (.008) & 0.64 (.32) & 78 \\
 Random level & 58.9 (.008) & 9.1 (.21) & 1.06 (.024) & 65 \\
@@ -387,7 +331,7 @@ Target progress & 38.0 (.024) & 2.8 (.008) & 1.02 (.12) & 60 \\
 
 \subsection{A target too hard to learn directly}\label{sec:veryhard}
 A curriculum should help most when the target cannot be learned directly, which is not true of Medium or Hard.
-We tested this premise in a follow-up designed after the results above. The levels form a gap-only ladder at
+This follow-up tests that premise. The levels form a gap-only ladder at
 Hard's 550~px spacing, so that skills can carry over between them: L1 300~px, L2 260~px (Hard's gap) and L3
 200~px (``Very Hard'', the target). The exact oracle found a 200~px gap winnable on 29 of 30 seeds. In a pilot
 with four seeds, fixed training learned a 220~px gap directly (10--19 pipes) but not a 200~px gap (0--8), so
@@ -407,8 +351,7 @@ band.
 ($p=0.10$ and $p=0.09$). The Q-controller spent only 22\% of training on Very Hard, and there its decisions were
 the reverse of the rule's: inside the band it moved easier 76\% of the time (rule: 5\%), and below the band it
 stayed 81\% of the time (rule: 0\%). Its band reward does not depend on the level, so an easier level that
-keeps the player in the band pays as much as the target; below the band, as on the main levels, every move pays
-0 and switching costs 0.1.
+keeps the player in the band pays as much as the target.
 \item Every adaptive schedule played the two easier levels far better than fixed Very Hard training (22--32
 versus 9--10 pipes, $p\le0.036$).
 \end{itemize}
@@ -444,14 +387,12 @@ mean over runs).}
 % ======================================================================================================
 \section{Discussion and Conclusion}
 
-\textbf{Expectations versus results.} We expected the learned controller to act as a curriculum: to start the
-player on Easy, move it up as it improved, and end with a better Medium player than fixed training. It did
-start on Easy and did move up, but it did not produce a better Medium player, did not learn Hard (although Hard
-is learnable directly), and did not beat a three-line rule or a random choice of level. In this setting, learned difficulty adjustment \emph{broadened} the player's skill
-(far better on Easy, slightly better on Hard) without \emph{deepening} it. This is the ``no clear benefit''
-outcome the proposal anticipated, and it is informative. Even with a target that could not be learned directly
-(Section~\ref{sec:veryhard}), only the rule's ladder showed a gain, it was not significant, and it appeared
-only in runs that reached the target.
+\textbf{Expectations versus results.} We expected the learned controller to act as a curriculum and end with a
+better Medium player than fixed training. It started the player on Easy and moved it up, but it did not produce
+a better Medium player, did not learn Hard (although Hard is learnable directly), and did not beat a three-line
+rule or a random choice of level: it \emph{broadened} the player's skill (far better on Easy, slightly better on
+Hard) without \emph{deepening} it. Even with a target that could not be learned directly
+(Section~\ref{sec:veryhard}), only the rule's ladder showed a gain, and it was not significant.
 
 \textbf{How the design shaped the results.}
 (i)~A curriculum helps when the target is too hard to learn directly, but a DQN learns Medium from scratch
@@ -460,42 +401,37 @@ too hard to learn directly, the rule's ladder raised the mean target score by ab
 between seeds: it helped in runs that climbed to the target early and stayed, and not in runs that got there
 late.
 (ii)~The DQN's skill is specific to the levels it practises: Medium-only players fail on wider gaps, and
-adaptive players are good at what they spent time on; players trained only on Hard cannot play the easier levels
-at all. With so little transfer, a curriculum cannot build on earlier levels and mostly divides practice time
-between them; the adaptive controllers, which spent 2--12\% of training on Hard, never practised it enough.
-(iii)~The teacher's problem is small, short and non-stationary: about 400 decisions per run, from five-episode
-averages that are noisy (exploration still ends some episodes early), while the player keeps changing. Its
-policies are barely more consistent than chance, and what it adds over the rule is mostly extra switching.
-(iv)~The player tolerates switching: doubling it had no measurable cost, so the penalty matters for
-readability, not learning.
-(v)~On the main levels adaptation itself added nothing measurable: random levels did as well as both
-controllers, and a controller that tracked its band better (Q-learning v2) did not help. On the Very Hard
-ladder the rule was ahead of random levels by 4.5 pipes ($p=0.09$), so adaptation may matter there. Keeping the player challenged does not improve a level it is not practising.
-(vi)~Even the right objective cannot be learned within one run: a teacher rewarded directly for Medium progress
+players trained only on Hard cannot play the easier levels at all. With so little transfer, a curriculum mostly
+divides practice time between levels; the adaptive controllers, which spent 2--12\% of training on Hard, never
+practised it enough.
+(iii)~The teacher's problem is small, short and non-stationary: about 400 decisions per run, from noisy
+five-episode averages, while the player keeps changing. Its policies are barely more consistent than chance,
+and what it adds over the rule is mostly extra switching, which the player tolerates.
+(iv)~On the main levels adaptation itself added nothing measurable: random levels did as well as both
+controllers. On the Very Hard ladder the rule was ahead of random levels by 4.5 pipes ($p=0.09$), so adaptation
+may matter there.
+(v)~Even the right objective cannot be learned within one run: a teacher rewarded directly for Medium progress
 faced a signal about 150 times smaller than its measurement noise.
 
 \textbf{Implications.} A learned teacher is worth its complexity only if the target task is hard to learn
 directly, the teacher receives enough informative decisions, and its objective values practice on the target;
-otherwise a threshold rule does as well. A band reward that ignores the level let our Q-controller leave the
-target whenever an easier level also kept the player in the band.
-Evaluating on fixed common settings was essential: judged on the levels they chose, the adaptive conditions
+otherwise a threshold rule does as well. Evaluating on fixed common settings was essential: judged on the levels they chose, the adaptive conditions
 would have looked strong.
 
-\textbf{Limitations.} Gap and spacing change together, so their effects cannot be separated. The study uses one
-small game, three levels, one player architecture and an AI rather than human player. Five seeds detect only
-large effects, and DQN scores fluctuate strongly between checkpoints; we mitigate this with many checkpoints
-and held-out seeds. One band and one window size were used in the main comparison.
+\textbf{Limitations.} The study uses one small game, three levels with coupled gap and spacing, one player
+architecture and an AI rather than human player. Five to ten seeds detect only large effects, and DQN scores
+fluctuate strongly between checkpoints; we mitigate this with many checkpoints and held-out seeds. One band and
+one window size were used, and the follow-ups were designed after seeing the main results.
 
-\textbf{Future directions.} More seeds for the Very Hard ladder, where the rule's gain is suggestive but not
-significant; a teacher whose reward values reaching and staying on the target rather than the band; fewer,
-longer teacher decisions so that the effect of practice exceeds measurement noise, or a teacher
-trained across many runs; difficulty settings that share skills (gradual changes of gap and spacing);
-more decisions per run, for example deciding every episode or carrying the table across runs; and more seeds to
-resolve differences of a few pipes.
+\textbf{Future directions.} More seeds for the Very Hard ladder (about 30 per condition would detect its
+4-pipe gain); a teacher whose reward values reaching and staying on the target rather than the band; and fewer,
+longer teacher decisions, or a teacher trained across many runs, so that the effect of practice exceeds
+measurement noise.
 
 % ======================================================================================================
 \section*{Code Availability}
-All code, configurations, figures and the demonstration video are available at
+All code, configurations, figures and a demonstration video (a real training run replayed with the
+controller's view) are available at
 \url{https://github.com/ky73-hub/flappy-dda}. Every number and figure in this paper can be regenerated with the scripts in
 \texttt{scripts/} as documented in the repository README.
 
