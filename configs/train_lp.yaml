@@ -1,0 +1,11 @@
+# Follow-up (designed after Phase 4): learning-progress teacher (Matiisen et al., 2017). It picks the level
+# whose log score is changing fastest; there is no target band.
+base: train_medium.yaml
+
+train:
+  controller: lp
+  controller_params:
+    window: 5
+    start_level: easy
+    alpha: 0.3
+    epsilon: 0.1

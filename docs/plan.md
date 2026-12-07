@@ -426,6 +426,24 @@ the mean of the last 5 evaluations; fixed Medium is the Phase 2 reference (4 see
 - A teacher driven by learning progress.
 - More seeds, to resolve Medium differences of 2–4 pipes.
 
+### Phase 5 follow-ups (2026-12-06), designed after seeing the Phase 4 results
+
+These are reported separately from the pre-planned comparison.
+- **Fixed Hard** (5 seeds, `results/phase4_hard`): is Hard learnable directly? The adaptive runs reached only
+  about 1 pipe on Hard.
+- **Seeds 5–9** for fixed, rule and Q-learning (`results/phase4_more`), to tighten the intervals. The 5-seed
+  analysis stays primary.
+- **Why the Phase 4 Q-controller rarely backs off.** Its band reward is +1 inside the band and 0 anywhere
+  outside it, so moving from a failing level to an easier one earns nothing unless the easier level lands
+  in the band. The switch penalty then makes staying strictly better.
+- **Follow-up controllers** ([follow_up.py](../src/flappy_dda/difficulty/follow_up.py)), 5 seeds each,
+  `results/phase5_followup`:
+  - `qlearn_v2`: graded reward (minus the relative distance outside the band, capped at 1), relative actions
+    easier/stay/harder over 9 states (bucket × trend), optimistic Q-values of 2.0, no switch penalty.
+  - `lp`: a learning-progress teacher (Matiisen et al., 2017). It picks the level with the largest
+    |smoothed change in log(1 + mean pipes)|, with ε = 0.1, and tries unvisited levels first.
+  - `random`: a uniform random level each window, to control for variety without adaptation.
+
 ### Findings to carry forward
 
 - **Phase 2, exploration** (resolved). Uniform random play hits the ceiling, so exploratory actions now

@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 from flappy_dda.config import REPO_ROOT, load_config, make_env
-from flappy_dda.difficulty import LEVELS, FixedController, QLearningController, RuleBasedController
+from flappy_dda.difficulty import (LEVELS, FixedController, LearningProgressController, QLearningController,
+                                   QLearningV2Controller, RandomLevelController, RuleBasedController)
 from flappy_dda.difficulty.base import easier, harder
 from flappy_dda.env import FLAP, NOOP, FlappyEnv
 from flappy_dda.env.wrappers import ActionRepeat
@@ -134,6 +135,59 @@ def test_q_state_dict_is_json_serialisable():
     assert np.array(d["q"]).shape == (3, 3, 3, 3) and d["decisions"] == 5
 
 
+# ------------------------------------------------------------------ follow-up controllers
+
+
+def test_q_v2_graded_reward():
+    c = QLearningV2Controller(low=2, high=8, window=1, epsilon=0.0, progress_weight=0.0)
+    assert c.band_term(5) == 1.0
+    assert c.band_term(1) == pytest.approx(-0.5) and c.band_term(0) == pytest.approx(-1.0)
+    assert c.band_term(12) == pytest.approx(-0.5) and c.band_term(100) == pytest.approx(-1.0)
+
+
+def test_q_v2_learns_to_back_off_and_to_move_up():
+    """Easy is too easy, Medium in band, Hard too hard: greedy moves are harder / stay / easier."""
+    c = QLearningV2Controller(low=2, high=8, window=2, start_level="easy", epsilon=0.2, seed=0)
+    feed(c, {"easy": 40, "medium": 5, "hard": 0}, n_windows=800)
+    greedy = {perf: ("easier", "stay", "harder")[int(np.argmax(c.q[perf, 1]))] for perf in range(3)}
+    assert greedy == {0: "easier", 1: "stay", 2: "harder"}
+
+
+def test_q_v2_clamps_moves_at_the_ends():
+    c = QLearningV2Controller(low=2, high=8, window=1, start_level="easy", epsilon=1.0, seed=3)
+    for _ in range(200):
+        lvl = c.select()
+        c.observe(ep(lvl, 0))
+        assert c.select() in LEVELS
+
+
+def test_learning_progress_prefers_the_level_that_is_improving():
+    c = LearningProgressController(window=1, start_level="easy", epsilon=0.1, seed=0)
+    medium_visits = 0
+    picks = []
+    for _ in range(300):
+        lvl = c.select()
+        picks.append(lvl)
+        if lvl == "medium":
+            medium_visits += 1
+        pipes = {"easy": 20, "medium": medium_visits, "hard": 0}[lvl]  # only Medium keeps improving
+        c.observe(ep(lvl, pipes))
+    assert picks[:3] == ["easy", "medium", "hard"]  # unvisited levels are tried first
+    assert picks.count("medium") / len(picks) > 0.6
+
+
+def test_random_level_controller_is_seeded_and_uses_all_levels():
+    def run(seed):
+        c = RandomLevelController(window=1, seed=seed)
+        out = []
+        for _ in range(60):
+            lvl = c.select()
+            out.append(lvl)
+            c.observe(ep(lvl, 1))
+        return out
+    assert run(1) == run(1) and set(run(1)) == set(LEVELS)
+
+
 # ------------------------------------------------------------------ action repeat
 
 
@@ -178,7 +232,7 @@ SMOKE = ["train.total_steps=3000", "train.eval_interval=1500", "train.eval_seeds
          "dqn.learning_starts=200", "dqn.buffer_size=1000"]
 
 
-@pytest.mark.parametrize("controller", ["rule", "qlearn"])
+@pytest.mark.parametrize("controller", ["rule", "qlearn", "qlearn_v2", "lp", "random"])
 def test_training_with_adaptive_controller(tmp_path, controller):
     cfg = load_config(REPO_ROOT / "configs" / "train_medium.yaml", SMOKE + [
         f"train.controller={controller}", "train.controller_params={low: 0.5, high: 2, window: 3}"])

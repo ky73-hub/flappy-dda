@@ -1,0 +1,8 @@
+# Follow-up control: a uniformly random level for every 5-episode window (variety without adaptation).
+base: train_medium.yaml
+
+train:
+  controller: random
+  controller_params:
+    window: 5
+    start_level: easy

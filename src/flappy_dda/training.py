@@ -16,14 +16,15 @@ import numpy as np
 import torch
 
 from flappy_dda.config import load_presets, make_env
-from flappy_dda.difficulty import FixedController, QLearningController, RuleBasedController
+from flappy_dda.difficulty import (FixedController, LearningProgressController, QLearningController,
+                                   QLearningV2Controller, RandomLevelController, RuleBasedController)
 from flappy_dda.evaluation import eval_seeds, evaluate_greedy, summarize
 from flappy_dda.player import DQNAgent, DQNConfig
 from flappy_dda.utils import EpisodeLogger, seed_everything
 
 TRAIN_DEFAULTS: dict[str, Any] = {
     "total_steps": 500_000,
-    "controller": "fixed",  # fixed | rule | qlearn
+    "controller": "fixed",  # fixed | rule | qlearn | qlearn_v2 | lp | random
     "fixed_preset": "medium",
     "controller_params": {},  # kwargs for RuleBasedController / QLearningController
     "max_episode_pipes": 200,  # training episodes are truncated here (bootstrapping continues)
@@ -43,6 +44,12 @@ def make_controller(train_cfg: dict[str, Any], seed: int):
         return RuleBasedController(**params)
     if kind == "qlearn":
         return QLearningController(**{"seed": seed, **params})
+    if kind == "qlearn_v2":
+        return QLearningV2Controller(**{"seed": seed, **params})
+    if kind == "lp":
+        return LearningProgressController(**{"seed": seed, **params})
+    if kind == "random":
+        return RandomLevelController(**{"seed": seed, **params})
     raise ValueError(f"Unknown controller {kind!r}")
 
 
