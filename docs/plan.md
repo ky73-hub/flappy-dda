@@ -105,7 +105,7 @@ non-trivial and readable from logs, meaning it doesn't collapse to one level for
 (online alongside the player) or carries over between runs. The proposal implies online. The player keeps
 changing, so the controller is solving a moving problem; that is a known limitation.
 
-## Phase 4: Comparative experiments
+## Phase 4: Comparative experiments *(done on branch `phase-4`, see decision log)*
 
 **Goal:** A matched-budget comparison of Fixed, Rule-based, and Q-learning conditions.
 
@@ -120,7 +120,7 @@ changing, so the controller is solving a moving problem; that is a known limitat
 significance test, or descriptive comparison only). Whether one small ablation fits, such as a
 Q-controller without the switching penalty.
 
-## Phase 5: Analysis and report
+## Phase 5: Analysis and report *(draft in [report.md](report.md))*
 
 **Goal:** Turn the results into evidence and a write-up.
 
@@ -381,17 +381,50 @@ the mean of the last 5 evaluations; fixed Medium is the Phase 2 reference (4 see
 
 ### Phase 4 (2026-12-06, branch `phase-4`), provisional, for review
 
-- **Design:** 3 conditions (fixed Medium, rule [2,8], Q-learning [2,8]) × 5 seeds (0–4), fresh runs, 1M
-  frames each, everything else frozen (`results/phase4`). Run as 8 parallel single-thread processes,
-  about 80 minutes in total.
-- **Primary metric:** greedy mean pipes on Medium, summarised per run as the mean of its last 5
-  evaluations (the last 125k frames) and reported as mean ± 95% CI over seeds. Secondary metrics: Easy and
-  Hard scores, success rate (≥ 20 pipes), area under the learning curve, and controller diagnostics.
-- **Planned extra:** re-evaluate each run's final checkpoint on a larger seed set (for example 100 seeds
-  per preset), since the 10-seed in-training evaluations are noisy.
-- **Statistics:** descriptive tables with 95% CIs, plus Welch's t-test for adaptive versus fixed on Medium.
-  With n = 5 these are indicative only.
-- **Ablation:** a Q-learning run without the switch penalty, if time allows after the main runs.
+**Design:**
+- 3 conditions (fixed Medium, rule [2,8], Q-learning [2,8]) × 5 seeds (0–4), fresh runs, 1M frames each
+  (`results/phase4`).
+- Ablation: Q-learning with switch penalty 0, 5 seeds (`results/phase4_ablation`). It ran in the free CPU
+  slots.
+- Run as 8 parallel single-thread processes, about 40 minutes per run. The main runs plus the ablation
+  took about 2 hours in total.
+
+**Measurement:**
+- **Final performance:** [reevaluate.py](../scripts/reevaluate.py) scores each run's last 5 checkpoints on
+  100 held-out seeds per preset (offset 1,000,000 from the in-training eval seeds), giving 500 episodes per
+  run per preset.
+- **Statistics:** [phase4_report.py](../scripts/phase4_report.py) reports mean ± 95% t-interval over
+  seeds, plus a two-sided exact permutation test against fixed Medium (minimum p with 5 vs 5 is 0.008).
+  It also computes frames until the smoothed Medium score reaches 10, the area under the learning curve,
+  and level shares and switches.
+- **Report copies:** tables in `docs/results/`, figures in `docs/figures/`. The write-up is in
+  [report.md](report.md).
+
+**Results** (final held-out mean pipes on Easy / Medium / Hard):
+
+| Condition | Easy | Medium | Hard |
+|---|---|---|---|
+| Fixed Medium | 14.6 | 13.0 | 0.46 |
+| Rule-based | 73.6 | 9.9 | 0.86 |
+| Q-learning | 47.2 | 9.3 | 0.96 |
+| Q-learning, no penalty | 63.1 | 11.0 | 1.07 |
+
+- **Medium:** no adaptive condition beats fixed Medium (p ≥ 0.29). Fixed Medium reaches a smoothed score
+  of 10 by 325k frames, against 500–600k for the adaptive conditions.
+- **Easy:** the adaptive conditions are far better (p ≤ 0.032).
+- **Hard:** the adaptive conditions are slightly better (p = 0.024–0.063), but every condition clears
+  about 1 pipe or less.
+- **Q-learning vs rule:** no significant difference on any score. The Q-policies agree across seeds
+  barely more than chance (65% majority agreement vs 56–59% chance).
+- **Switch penalty:** removing it doubles switching (334 vs 164 per run) and changes nothing else.
+- **Determinism:** training is deterministic per seed. The pilot seeds 0–1 reproduced exactly in Phase 4.
+- **Net result:** mixed or null. Learned adaptation broadens skill (Easy, a little Hard) at the cost of
+  Medium practice, and it adds nothing over the rule.
+
+**Possible extensions** (not run, for discussion with the user):
+- A harder target task that fixed training cannot learn within the budget (for example training for Hard).
+- A teacher driven by learning progress.
+- More seeds, to resolve Medium differences of 2–4 pipes.
 
 ### Findings to carry forward
 

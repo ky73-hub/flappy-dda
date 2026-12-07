@@ -46,6 +46,8 @@ python scripts/train.py --config configs/train_rule.yaml --seed 0       # rule-b
 python scripts/train.py --config configs/train_qlearn.yaml --seed 0     # Q-learning controller, band [2, 8]
 python scripts/compare_runs.py results/<dir> --out curves.png           # summary table + learning curves
 python scripts/controller_report.py results/<dir> --out levels.png --policy  # level shares, switches, Q-policy
+python scripts/reevaluate.py results/<dir> --last-k 5 --seeds 100       # final checkpoints on held-out seeds
+python scripts/phase4_report.py results/<dir> --out <dir>/report        # tables with 95% CIs, tests, figures
 python scripts/eval_baselines.py                                        # random-action baselines on eval seeds
 python scripts/run_episodes.py --policy random --episodes 100           # baseline policy, logs to results/
 python scripts/run_episodes.py --policy lookahead --episodes 10 --max-pipes 50
@@ -57,6 +59,11 @@ python scripts/sweep_presets.py                                         # playab
 Each run writes `results/<name>_<timestamp>/` with `config.yaml`, `meta.json` (seed, git commit, args), and
 `episodes.csv` (one row per episode). Training runs add `evals.csv` (greedy evaluation on all presets every
 25k frames), `checkpoints/`, `controller.jsonl`, and `final.pt`.
+
+## Results
+
+The write-up with all results and figures is in [docs/report.md](docs/report.md); the phase-by-phase
+design log is in [docs/plan.md](docs/plan.md).
 
 ## Plan
 
