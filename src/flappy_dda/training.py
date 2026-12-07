@@ -36,6 +36,7 @@ TRAIN_DEFAULTS: dict[str, Any] = {
     "eval_max_pipes": 100,
     "success_threshold": 20,
     "torch_threads": 1,
+    "presets_file": None,  # level definitions (easy/medium/hard keys); None = configs/presets.yaml
 }
 
 
@@ -67,7 +68,7 @@ def train(cfg: dict[str, Any], run_dir: Path, progress: bool = True) -> list[dic
     seed_everything(seed)
     torch.set_num_threads(tc["torch_threads"])
 
-    presets = load_presets()
+    presets = load_presets(tc["presets_file"])
     env = make_env(cfg)
     agent = DQNAgent(env.observation_space.shape[0], env.action_space.n, DQNConfig.from_dict(cfg.get("dqn")), seed=seed)
     controller = make_controller(tc, seed)

@@ -1,0 +1,6 @@
+# Very Hard follow-up: levels are the gap-only ladder in presets_ladder.yaml (L1 300, L2 260, L3 220 px gap; 550 px
+# spacing). The target is L3 ("hard" key). Otherwise identical to train_rule.yaml.
+base: train_rule.yaml
+
+train:
+  presets_file: configs/presets_ladder.yaml

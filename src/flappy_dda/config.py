@@ -53,8 +53,14 @@ def load_config(path: str | Path = DEFAULT_CONFIG, overrides: list[str] | None =
     return apply_overrides(cfg, overrides or [])
 
 
-def load_presets(path: str | Path = DEFAULT_PRESETS) -> dict[str, DifficultyParams]:
-    """Load the Easy/Medium/Hard presets. Raises if any value is still unset."""
+def load_presets(path: str | Path | None = DEFAULT_PRESETS) -> dict[str, DifficultyParams]:
+    """Load the Easy/Medium/Hard presets. Raises if any value is still unset.
+
+    ``path`` may be relative to the repository root (as stored in run configs); None means the default file.
+    """
+    path = Path(path) if path is not None else DEFAULT_PRESETS
+    if not path.is_absolute():
+        path = REPO_ROOT / path
     raw = load_yaml(path)
     presets = {}
     for name, vals in raw.items():

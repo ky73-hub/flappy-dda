@@ -34,7 +34,7 @@ def reevaluate_run(run_dir: Path, last_k: int, n_seeds: int, max_pipes: int, for
     if len(ckpts) < last_k:
         return f"{run_dir.name}: only {len(ckpts)} checkpoints, skipped"
     cfg = load_config(run_dir / "config.yaml")
-    presets = load_presets()
+    presets = load_presets((cfg.get("train") or {}).get("presets_file"))
     seeds = [EVAL_SEED_BASE + REEVAL_SEED_OFFSET + i for i in range(n_seeds)]
     rows = []
     for ckpt in ckpts:
