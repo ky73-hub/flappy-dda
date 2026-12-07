@@ -182,7 +182,8 @@ def plot_curves(curves: pd.DataFrame, conditions: list[str], out: Path, smooth: 
                      x=0.01, ha="left")
     else:
         fig.legend(handles, labels, loc="outside lower center", ncol=len(conditions), frameon=False, fontsize=10)
-    fig.savefig(out, dpi=130, facecolor="white")
+    fig.savefig(out, dpi=200, facecolor="white")
+    fig.savefig(out.with_suffix(".pdf"), facecolor="white")
 
 
 def plot_final(runs: pd.DataFrame, conditions: list[str], metric_suffix: str, ylabel: str, out: Path):
@@ -206,7 +207,8 @@ def plot_final(runs: pd.DataFrame, conditions: list[str], metric_suffix: str, yl
     if FIG_SCALE >= 1:
         fig.suptitle("Final performance per seed (dots) with mean and 95% CI (black)", color=TEXT, fontsize=12,
                      x=0.01, ha="left")
-    fig.savefig(out, dpi=130, facecolor="white")
+    fig.savefig(out, dpi=200, facecolor="white")
+    fig.savefig(out.with_suffix(".pdf"), facecolor="white")
 
 
 def main():
