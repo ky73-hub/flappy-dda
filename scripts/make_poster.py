@@ -1,0 +1,277 @@
+"""Build the 48 x 36 in landscape poster PDF from the figures in docs/poster/figures.
+
+    python scripts/make_figures.py --out docs/poster/figures --fig-scale 0.7
+    python scripts/phase4_report.py results/phase4 results/phase4_ablation --out docs/poster/figures \\
+        --order p4_fixed p4_rule p4_qlearn p4abl_qlearn_nopenalty --fig-scale 0.62 --figures-only
+    python scripts/make_poster.py --out docs/poster/poster.pdf --preview docs/poster/poster_preview.png
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from PIL import Image as PILImage
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (BaseDocTemplate, Frame, FrameBreak, Image, PageTemplate, Paragraph, Spacer, Table,
+                                TableStyle)
+
+FIG = Path("docs/poster/figures")
+W, H = 48 * inch, 36 * inch
+MARGIN, GUTTER, TITLE_H = 0.85 * inch, 0.7 * inch, 4.0 * inch
+NCOLS = 4
+COL_W = (W - 2 * MARGIN - (NCOLS - 1) * GUTTER) / NCOLS
+
+DARK, ACCENT, TEXT, TEXT_2, RULE, SOFT = "#0f4a96", "#f47230", "#191919", "#555555", "#d0d0d0", "#eef4fc"
+
+import matplotlib  # noqa: E402  (ships the full DejaVu family, matching the figures)
+
+FONT_DIR = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+pdfmetrics.registerFont(TTFont("Sans", str(FONT_DIR / "DejaVuSans.ttf")))
+pdfmetrics.registerFont(TTFont("Sans-Bold", str(FONT_DIR / "DejaVuSans-Bold.ttf")))
+pdfmetrics.registerFont(TTFont("Sans-Oblique", str(FONT_DIR / "DejaVuSans-Oblique.ttf")))
+pdfmetrics.registerFontFamily("Sans", normal="Sans", bold="Sans-Bold", italic="Sans-Oblique")
+
+BODY = ParagraphStyle("body", fontName="Sans", fontSize=26.5, leading=36, textColor=TEXT, alignment=TA_LEFT,
+                      spaceAfter=12)
+BULLET = ParagraphStyle("bullet", parent=BODY, leftIndent=34, bulletIndent=4, spaceAfter=9,
+                        bulletFontName="Sans-Bold", bulletFontSize=26.5)
+SMALL = ParagraphStyle("small", parent=BODY, fontSize=20, leading=26, textColor=TEXT_2, spaceAfter=6)
+CAPTION = ParagraphStyle("caption", parent=SMALL, fontName="Sans-Oblique", spaceAfter=16)
+H1 = ParagraphStyle("h1", fontName="Sans-Bold", fontSize=46, leading=54, textColor=DARK, spaceBefore=6,
+                    spaceAfter=14)
+H2 = ParagraphStyle("h2", fontName="Sans-Bold", fontSize=30, leading=38, textColor=TEXT, spaceBefore=8,
+                    spaceAfter=6)
+CALLOUT = ParagraphStyle("callout", parent=BODY, fontName="Sans-Bold", fontSize=29, leading=39, textColor=DARK,
+                         backColor=SOFT, borderPadding=(16, 18, 16, 18), spaceBefore=12, spaceAfter=24)
+CELL = ParagraphStyle("cell", parent=BODY, fontSize=21, leading=26, spaceAfter=0)
+CELL_B = ParagraphStyle("cellb", parent=CELL, fontName="Sans-Bold")
+
+
+def fig(name: str, width: float = COL_W) -> Image:
+    path = FIG / name
+    w, h = PILImage.open(path).size
+    return Image(str(path), width=width, height=width * h / w)
+
+
+def bullets(items: list[str]) -> list[Paragraph]:
+    return [Paragraph(t, BULLET, bulletText="•") for t in items]
+
+
+def section(title: str) -> list:
+    return [Paragraph(title, H1)]
+
+
+def table(rows: list[list[str]], widths: list[float], header=True, zebra=True) -> Table:
+    data = [[Paragraph(c, CELL_B if (header and i == 0) else CELL) for c in r] for i, r in enumerate(rows)]
+    t = Table(data, colWidths=widths, hAlign="LEFT")
+    style = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 6),
+             ("BOTTOMPADDING", (0, 0), (-1, -1), 6), ("LEFTPADDING", (0, 0), (-1, -1), 8),
+             ("RIGHTPADDING", (0, 0), (-1, -1), 8), ("LINEBELOW", (0, 0), (-1, 0), 1.5, colors.HexColor(TEXT))]
+    if zebra:
+        for i in range(1, len(rows)):
+            if i % 2 == 0:
+                style.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#f5f5f5")))
+    t.setStyle(TableStyle(style))
+    return t
+
+
+def title_bar(canvas, doc):
+    canvas.saveState()
+    canvas.setFillColor(colors.HexColor(DARK))
+    canvas.rect(0, H - TITLE_H, W, TITLE_H, stroke=0, fill=1)
+    canvas.setFillColor(colors.white)
+    canvas.setFont("Sans-Bold", 74)
+    canvas.drawString(MARGIN, H - 1.55 * inch, "Can a Learned Difficulty Controller Help a Deep RL Agent Learn?")
+    canvas.setFont("Sans", 38)
+    canvas.drawString(MARGIN, H - 2.35 * inch,
+                      "Learning-based dynamic difficulty adjustment for a DQN game agent: a controlled comparison")
+    canvas.setFont("Sans", 32)
+    canvas.drawString(MARGIN, H - 3.2 * inch, "Kishan Yerneni  ·  Rice University  ·  COMP/ELEC 576, Fall 2026")
+    canvas.setFillColor(colors.HexColor(ACCENT))
+    canvas.rect(0, H - TITLE_H - 0.12 * inch, W, 0.12 * inch, stroke=0, fill=1)
+    canvas.restoreState()
+
+
+def content() -> list:
+    s: list = []
+    # ---------------------------------------------------------------- column 1: abstract, background
+    s += section("Abstract")
+    s.append(Paragraph(
+        "Game-playing AI agents are usually trained at one fixed difficulty, even though their skill changes a lot "
+        "during training. We ask whether a second, small learning agent that <b>chooses the game's difficulty</b> "
+        "can help. A deep reinforcement learning player learns a Flappy Bird-style game while a simple Q-learning "
+        "controller picks Easy, Medium or Hard every five games. Against fixed difficulty and a hand-written rule, "
+        "with equal training time and identical tests, the learned controller made players <b>much better on Easy "
+        "and slightly better on Hard, but not better on Medium</b>, and it did no better than the simple rule. "
+        "It learned to raise the difficulty, but mostly not to lower it.", BODY))
+
+    s += section("Background & Motivation")
+    s.append(Paragraph("<b>Problem.</b> A game that is too hard early on gives a learner only failures; one that "
+                       "stays easy later teaches little. Can the training difficulty itself be <i>learned</i>?", BODY))
+    s += bullets([
+        "<b>Deep Q-Networks</b> learn to play games from trial and error by predicting the value of each action "
+        "[1].",
+        "<b>Dynamic difficulty adjustment</b> matches a game's challenge to the player [2]; <b>curriculum "
+        "learning</b> orders training from easy to hard [3].",
+        "<b>Teacher-student curricula</b> let a separate learner choose the student's next task [4]; related work "
+        "generates levels or environments adaptively [5, 6].",
+    ])
+    s.append(Paragraph(
+        "<b>Our contribution:</b> a controlled, matched-budget test of a minimal, readable learned teacher against "
+        "fixed difficulty <i>and</i> a hand-written rule. All players are tested on the same fixed settings, so a "
+        "teacher cannot look good just by choosing easier games.", BODY))
+    s.append(Paragraph("<b>Why it matters:</b> adaptive training is used in simulation, robotics and education; "
+                       "when is a learned teacher worth it?", BODY))
+    s.append(Spacer(1, 8))
+    s.append(fig("system_vertical.png", COL_W * 0.8))
+    s.append(Paragraph("Two learners: the DQN plays every frame; the controller picks the level every 5 episodes.",
+                       CAPTION))
+    s.append(Paragraph("<b>Dataset.</b> None is fixed: the player generates its own data online (1M frames, "
+                       "about 2,000 episodes per run). Tests use seeds never trained on.", BODY))
+    s.append(FrameBreak())
+
+    # ---------------------------------------------------------------- column 2: experimentation / model
+    s += section("Experimentation & Model")
+    s.append(Paragraph("<b>Game and difficulty.</b> Physics never changes; difficulty changes only the pipe gap and "
+                       "the pipe spacing. An exact reachability check proved every preset winnable (100 pipes, "
+                       "30/30 seeds).", BODY))
+    s.append(fig("presets.png"))
+    s.append(Paragraph("Easy 400/850 px, Medium 300/720 px, Hard 260/550 px (gap/spacing).", CAPTION))
+    s.append(Paragraph("<b>Player (deep RL).</b> DQN, MLP 7→128→64→2 over 7 features (bird height and speed, "
+                       "distances and room to the next two gaps); Double DQN, replay, reward +1 per pipe and −1 per "
+                       "crash, acts every 2 frames.", BODY))
+    s.append(Paragraph("<b>Controllers</b> (decide every 5 episodes, start on Easy, target band 2–8 pipes):", BODY))
+    s += bullets([
+        "<b>Fixed:</b> always Medium.",
+        "<b>Rule:</b> mean ≥ 8 → harder; ≤ 2 → easier.",
+        "<b>Q-learning:</b> 27 states (level × below/in/above band × trend), reward +1 in band + progress − 0.1 per "
+        "switch, ε = 0.1, learned fresh in every run.",
+    ])
+    s.append(Paragraph("What we tried", H2))
+    s.append(table([
+        ["Experiment", "Result"],
+        ["Original reward (+0.1 per frame, −5 floor)", "✗ under 1 pipe: survival bonus dominates"],
+        ["Pipe reward (+1 pipe, −1 crash)", "✓ about 12 pipes on Medium"],
+        ["Random exploration flapping 50%", "✗ pinned to the ceiling; 10% used"],
+        ["Update every 4 steps (3× faster)", "✗ needs 2× the steps"],
+        ["Larger LR, 4× buffer, slower target sync", "✗ no gain or worse"],
+        ["Act every 2 frames", "✓ biggest gain: 14.7 vs 7.4 pipes"],
+        ["Final ε 0.05 → 0.01", "✓ training games 1.5 → 4–7 pipes"],
+        ["Search-based player to rate difficulty", "✗ unreliable; exact oracle used"],
+        ["Target band [3, 15]", "✗ controllers stuck on Easy"],
+        ["Target band [2, 8]", "✓ used for all main runs"],
+        ["No switch penalty (ablation)", "2× more switching, same scores"],
+    ], [COL_W * 0.55, COL_W * 0.45]))
+    s.append(Spacer(1, 14))
+    s.append(Paragraph("<b>Protocol.</b> 3 conditions + ablation × 5 seeds × 1M frames (same budget). Final score: "
+                       "last 5 checkpoints × 100 held-out seeds per level. 95% CIs over seeds; exact permutation "
+                       "tests vs fixed (smallest possible p with 5 seeds: 0.008).", BODY))
+    s.append(FrameBreak())
+
+    # ---------------------------------------------------------------- column 3: results
+    s += section("Results")
+    s.append(table([
+        ["Mean pipes (held-out)", "Easy", "Medium", "Hard"],
+        ["Fixed Medium", "14.6", "<b>13.0</b>", "0.46"],
+        ["Rule", "<b>73.6</b> (p=.008)", "9.9 (p=.39)", "0.86 (p=.06)"],
+        ["Q-learning", "47.2 (p=.03)", "9.3 (p=.29)", "0.96 (p=.02)"],
+        ["Q, no penalty", "63.1 (p=.02)", "11.0 (p=.42)", "1.07 (p=.02)"],
+    ], [COL_W * 0.31, COL_W * 0.24, COL_W * 0.23, COL_W * 0.22]))
+    s.append(Spacer(1, 14))
+    s.append(fig("final.png"))
+    s.append(Paragraph("Final score per seed (dots), mean and 95% CI (black).", CAPTION))
+    s.append(fig("curves.png"))
+    s.append(Paragraph("Learning curves (mean of 5 runs, 95% CI band).", CAPTION))
+    s += bullets([
+        "<b>Medium: no gain.</b> Fixed training is best and fastest (10 pipes at 325k frames vs 500–600k); "
+        "adaptive runs spent their first 300–400k frames on Easy.",
+        "<b>Easy: much better</b> with any adaptive schedule. Players trained only on Medium fail on <i>wider</i> "
+        "gaps.",
+        "<b>Hard: small, consistent gain</b>, but nobody learns Hard (about 1 pipe).",
+        "<b>Q-learning ≈ rule</b> on every score (p ≥ 0.10).",
+    ])
+    s.append(Paragraph("Where the training time went", H2))
+    s.append(table([
+        ["Condition", "Easy", "Medium", "Hard", "Switches"],
+        ["Fixed Medium", "0%", "100%", "0%", "0"],
+        ["Rule", "51%", "47%", "2%", "81"],
+        ["Q-learning", "47%", "41%", "12%", "164"],
+        ["Q, no penalty", "42%", "48%", "10%", "334"],
+    ], [COL_W * 0.32, COL_W * 0.15, COL_W * 0.17, COL_W * 0.15, COL_W * 0.21]))
+    s.append(Paragraph("Share of training frames per level, and level switches per run (means over 5 seeds). "
+                       "Six times more Hard practice gave Q-learning no measurable gain on Hard over the rule "
+                       "(0.96 vs 0.86 pipes, p = 0.60).", SMALL))
+    s.append(Paragraph("Demo: the controller in a real run", H2))
+    s.append(fig("demo_still.png"))
+    s.append(Paragraph("Replay of a real training run: the player checkpoint at left; the controller's 5-episode "
+                       "window, target band, Q-values and actual decision at right.", CAPTION))
+    s.append(FrameBreak())
+
+    # ---------------------------------------------------------------- column 4: controller, demo, conclusion
+    s += section("Does the controller work?")
+    s.append(fig("decisions_2.png"))
+    s.append(Paragraph("What each controller did after each kind of 5-episode window (5 runs each, pooled).",
+                       CAPTION))
+    s += bullets([
+        "<b>It learned to raise difficulty:</b> after too-easy Easy windows it moved up 93% of the time "
+        "(every seed ≥ 90%).",
+        "<b>It mostly did not lower it:</b> after failing on Medium it backed off only 4% (rule: 100%).",
+        "Cause: with a zero-initialised table, staying (0) beats paying the switch penalty (−0.1). Without the "
+        "penalty it backs off Hard (85%) but jumps up from a failing Easy (86%).",
+    ])
+    s += section("Conclusion")
+    s.append(Paragraph("A learned difficulty controller <b>broadened</b> the player's skill but did not "
+                       "<b>deepen</b> it, and added nothing over a three-line rule.", CALLOUT))
+    s += bullets([
+        "Medium is learnable from scratch, so a curriculum only delays Medium practice.",
+        "Hard is out of reach in 1M frames whatever the schedule.",
+        "The teacher learns from only about 400 noisy decisions per run.",
+    ])
+    s.append(Paragraph("<b>By the final report:</b> a fixed-Hard baseline (does training directly on Hard work?) "
+                       "and 10 seeds per condition (both running).", BODY))
+    s.append(Paragraph("References", H2))
+    for ref in [
+        "[1] Mnih et al., Human-level control through deep RL, Nature 2015.",
+        "[2] Hunicke, The case for dynamic difficulty adjustment in games, ACE 2005.",
+        "[3] Bengio et al., Curriculum learning, ICML 2009.",
+        "[4] Matiisen et al., Teacher-student curriculum learning, arXiv 2017.",
+        "[5] Biemer & Kearney, DDA via MDP-guided procedural level generation, AIIDE 2023.",
+        "[6] Dennis et al., Unsupervised environment design, arXiv 2020.",
+    ]:
+        s.append(Paragraph(ref, SMALL))
+    return s
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", type=Path, default=Path("docs/poster/poster.pdf"))
+    ap.add_argument("--preview", type=Path, default=None, help="also render a PNG preview (needs pymupdf)")
+    args = ap.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    top = H - TITLE_H - 0.55 * inch
+    frames = [Frame(MARGIN + i * (COL_W + GUTTER), MARGIN, COL_W, top - MARGIN, id=f"c{i}", leftPadding=0,
+                    rightPadding=0, topPadding=0, bottomPadding=0) for i in range(NCOLS)]
+    doc = BaseDocTemplate(str(args.out), pagesize=(W, H), leftMargin=MARGIN, rightMargin=MARGIN,
+                          topMargin=MARGIN, bottomMargin=MARGIN, title="Learned difficulty controller poster",
+                          author="Kishan Yerneni")
+    doc.addPageTemplates([PageTemplate(id="poster", frames=frames, onPage=title_bar)])
+    doc.build(content())
+    import pymupdf
+
+    pdf = pymupdf.open(args.out)
+    print(f"wrote {args.out}: {pdf.page_count} page(s)")
+    if pdf.page_count != 1:
+        print("WARNING: content overflowed onto extra pages; shorten a column")
+    if args.preview:
+        pdf[0].get_pixmap(dpi=40).save(args.preview)
+        print(f"preview: {args.preview}")
+
+
+if __name__ == "__main__":
+    main()

@@ -30,6 +30,7 @@ import pandas as pd  # noqa: E402
 PRESETS = ["easy", "medium", "hard"]
 LEVELS = PRESETS
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+FIG_SCALE = 1.0  # < 1 shrinks figures while keeping font sizes (for the poster)
 TEXT, TEXT_2, GRID = "#191919", "#666666", "#e5e5e5"
 RUN_RE = re.compile(r"^(?P<name>.+)_s(?P<seed>\d+)_\d{8}-\d{6}(?:_\d+)?$")
 # Two-sided 95% critical values of Student's t for df = 1..30 (scipy is not a dependency).
@@ -134,9 +135,12 @@ DISPLAY = {"fixed": "Fixed\nMedium", "rule": "Rule-based", "qlearn": "Q-learning
            "qlearn_nopenalty": "Q, no switch\npenalty"}
 
 
+SHORT = {"fixed": "Fixed", "rule": "Rule", "qlearn": "Q-learn", "qlearn_nopenalty": "Q, no\npenalty"}
+
+
 def label(cond: str) -> str:
     short = re.sub(r"^p\d+(abl)?_", "", cond)
-    return DISPLAY.get(short, short)
+    return (DISPLAY if FIG_SCALE >= 1 else SHORT).get(short, short)
 
 
 def style(ax):
@@ -155,7 +159,7 @@ def plot_curves(curves: pd.DataFrame, conditions: list[str], out: Path, smooth: 
     if smooth > 1:  # rolling mean within each run, before averaging across runs
         curves[cols] = curves.groupby(["condition", "seed"], observed=True)[cols].transform(
             lambda x: x.rolling(smooth, min_periods=1).mean())
-    fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(13 * FIG_SCALE, 3.8 * FIG_SCALE + 0.9 * (1 - FIG_SCALE)), constrained_layout=True)
     for ax, preset in zip(axes, PRESETS):
         col = f"{preset}_mean_pipes"
         for color, cond in zip(SERIES, conditions):
@@ -171,15 +175,18 @@ def plot_curves(curves: pd.DataFrame, conditions: list[str], out: Path, smooth: 
         style(ax)
     axes[0].set_ylabel("mean pipes cleared (10 seeds)", color=TEXT_2)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside upper right", ncol=len(conditions), frameon=False, fontsize=9)
-    fig.suptitle("Greedy evaluation during training (mean over runs, 95% CI band"
-                 + (f", rolling mean of {smooth} evals per run)" if smooth > 1 else ")"), color=TEXT, fontsize=12,
-                 x=0.01, ha="left")
+    if FIG_SCALE >= 1:
+        fig.legend(handles, labels, loc="outside upper right", ncol=len(conditions), frameon=False, fontsize=9)
+        fig.suptitle("Greedy evaluation during training (mean over runs, 95% CI band"
+                     + (f", rolling mean of {smooth} evals per run)" if smooth > 1 else ")"), color=TEXT, fontsize=12,
+                     x=0.01, ha="left")
+    else:
+        fig.legend(handles, labels, loc="outside lower center", ncol=len(conditions), frameon=False, fontsize=10)
     fig.savefig(out, dpi=130, facecolor="white")
 
 
 def plot_final(runs: pd.DataFrame, conditions: list[str], metric_suffix: str, ylabel: str, out: Path):
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(12 * FIG_SCALE, 3.8 * FIG_SCALE + 0.9 * (1 - FIG_SCALE)), constrained_layout=True)
     rng = np.random.default_rng(0)
     for ax, preset in zip(axes, PRESETS):
         col = f"{preset}_{metric_suffix}"
@@ -196,8 +203,9 @@ def plot_final(runs: pd.DataFrame, conditions: list[str], metric_suffix: str, yl
         ax.set_title(f"{preset.capitalize()}", color=TEXT, fontsize=11, loc="left")
         style(ax)
     axes[0].set_ylabel(ylabel, color=TEXT_2)
-    fig.suptitle("Final performance per seed (dots) with mean and 95% CI (black)", color=TEXT, fontsize=12,
-                 x=0.01, ha="left")
+    if FIG_SCALE >= 1:
+        fig.suptitle("Final performance per seed (dots) with mean and 95% CI (black)", color=TEXT, fontsize=12,
+                     x=0.01, ha="left")
     fig.savefig(out, dpi=130, facecolor="white")
 
 
@@ -209,11 +217,15 @@ def main():
     ap.add_argument("--order", nargs="*", default=None, help="condition order for tables and colors")
     ap.add_argument("--last-k", type=int, default=5)
     ap.add_argument("--smooth", type=int, default=4, help="rolling window (evals) for the curves figure")
+    ap.add_argument("--fig-scale", type=float, default=1.0, help="shrink figures, keeping font sizes")
+    ap.add_argument("--figures-only", action="store_true", help="write figures only (no tables)")
     ap.add_argument("--success-threshold", type=int, default=20)
     ap.add_argument("--reach", type=float, default=10.0,
                     help="Medium score (rolling mean of --smooth evals) for the frames-to-reach metric")
     args = ap.parse_args()
 
+    global FIG_SCALE
+    FIG_SCALE = args.fig_scale
     runs, curves = per_run_metrics(args.roots, args.last_k, args.success_threshold, args.reach, args.smooth)
     conditions = args.order or sorted(runs.condition.unique(), key=lambda c: ("fixed" not in c, "rule" not in c, c))
     runs["condition"] = pd.Categorical(runs.condition, conditions, ordered=True)
@@ -225,22 +237,24 @@ def main():
     table = summary(runs, metrics, reference)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    runs.to_csv(args.out / "per_run.csv", index=False)
-    table.to_csv(args.out / "summary.csv", index=False)
+    if not args.figures_only:
+        runs.to_csv(args.out / "per_run.csv", index=False)
+        table.to_csv(args.out / "summary.csv", index=False)
 
     pd.set_option("display.width", 200)
     fmt = table.copy()
     fmt["mean ± 95% CI"] = [f"{m:.2f} [{lo:.2f}, {hi:.2f}]" for m, lo, hi in zip(fmt["mean"], fmt.ci_lo, fmt.ci_hi)]
     cols = ["condition", "metric", "n", "mean ± 95% CI"] + [c for c in ("diff_vs_ref", "p_perm") if c in fmt]
-    print(f"reference: {reference}\n")
-    print(fmt[cols].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    if not args.figures_only:
+        print(f"reference: {reference}\n")
+        print(fmt[cols].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
 
     plot_curves(curves, conditions, args.out / "curves.png", args.smooth)
     has_reeval = "medium_reeval" in runs
     plot_final(runs, conditions, "reeval" if has_reeval else f"last{args.last_k}",
                "mean pipes, held-out seeds" if has_reeval else f"mean of last {args.last_k} evals",
                args.out / "final.png")
-    print(f"\nwrote {args.out}/per_run.csv, summary.csv, curves.png, final.png")
+    print(f"\nwrote {args.out}/" + ("" if args.figures_only else "per_run.csv, summary.csv, ") + "curves.png, final.png")
 
 
 if __name__ == "__main__":

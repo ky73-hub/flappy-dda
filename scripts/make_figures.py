@@ -26,6 +26,7 @@ from flappy_dda.env.oracle import gap_centers  # noqa: E402
 
 LEVEL_COLORS = {"easy": "#84b9f3", "medium": "#257de0", "hard": "#0f4a96"}
 ACCENT = "#f47230"
+FIG_SCALE = 1.0  # < 1 shrinks figures while keeping font sizes (larger relative text, for the poster)
 TEXT, TEXT_2, GRID, SURFACE = "#191919", "#666666", "#d9d9d9", "#f7f7f7"
 
 
@@ -33,7 +34,8 @@ def presets_figure(out: Path, seed: int = 900_000_000, view: float = 1620.0):
     env = FlappyEnv()
     g = env.game
     presets = load_presets()
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.0), constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(12 * FIG_SCALE, 3.0 * FIG_SCALE + 0.4 * (1 - FIG_SCALE)),
+                             constrained_layout=True)
     for ax, (name, d) in zip(axes, presets.items()):
         n = int(view // d.pipe_spacing) + 2
         centers = gap_centers(env, seed, d, n)
@@ -66,8 +68,9 @@ def presets_figure(out: Path, seed: int = 900_000_000, view: float = 1620.0):
     for ax in axes:
         ax.text(g.screen_width / 2, 25, "visible screen", ha="center", va="top", fontsize=7.5, color=TEXT_2,
                 zorder=5)
-    fig.suptitle("Difficulty presets, drawn to scale on the same seed: only the gap and the spacing change",
-                 fontsize=11, color=TEXT, x=0.01, ha="left")
+    if FIG_SCALE >= 1:
+        fig.suptitle("Difficulty presets, drawn to scale on the same seed: only the gap and the spacing change",
+                     fontsize=11, color=TEXT, x=0.01, ha="left")
     for ext in ("png", "pdf"):
         fig.savefig(out / f"presets.{ext}", dpi=200, facecolor="white")
     plt.close(fig)
@@ -132,19 +135,58 @@ def system_figure(out: Path):
     plt.close(fig)
 
 
+def system_figure_vertical(out: Path):
+    """Column-shaped version of the system diagram (for the poster)."""
+    fig, ax = plt.subplots(figsize=(6.4, 5.85), constrained_layout=True)
+    ax.set_xlim(0, 6.4)
+    ax.set_ylim(0, 5.85)
+    ax.axis("off")
+    hard, medium = LEVEL_COLORS["hard"], LEVEL_COLORS["medium"]
+
+    def vbox(y, title, body, color):
+        ax.add_patch(FancyBboxPatch((0.9, y), 3.4, 1.15, boxstyle="round,pad=0.02,rounding_size=0.08",
+                                    facecolor="white", edgecolor=color, linewidth=2.4, zorder=2))
+        ax.text(2.6, y + 0.88, title, ha="center", va="center", fontsize=12.5, fontweight="bold", color=TEXT)
+        ax.text(2.6, y + 0.4, body, ha="center", va="center", fontsize=9.5, color=TEXT_2, linespacing=1.35)
+
+    vbox(4.65, "Player: deep Q-network", "7 features → 128 → 64 → 2\nflap or not, every 2 frames", ACCENT)
+    vbox(2.45, "Game", "Flappy Bird-style, fixed physics\nlevel = (pipe gap, pipe spacing)", medium)
+    vbox(0.25, "Difficulty controller", "Q-learning, 27 states\n→ Easy / Medium / Hard", hard)
+
+    def varrow(x, y0, y1, color):
+        ax.add_patch(FancyArrowPatch((x, y0), (x, y1), arrowstyle="-|>", mutation_scale=16, color=color, lw=2))
+
+    varrow(1.6, 4.6, 3.65, ACCENT)
+    varrow(3.6, 3.65, 4.6, ACCENT)
+    ax.text(1.5, 4.12, "action", ha="right", va="center", fontsize=10, color=TEXT)
+    ax.text(3.7, 4.12, "state,\nreward", ha="left", va="center", fontsize=10, color=TEXT)
+    varrow(1.6, 2.4, 1.45, hard)
+    varrow(3.6, 1.45, 2.4, hard)
+    ax.text(1.5, 1.92, "pipes cleared\nper episode", ha="right", va="center", fontsize=10, color=TEXT)
+    ax.text(3.7, 1.92, "next level", ha="left", va="center", fontsize=10, color=TEXT)
+    ax.text(5.2, 4.12, "inner loop:\nevery frame", ha="center", va="center", fontsize=10.5, color=ACCENT,
+            fontweight="bold")
+    ax.text(5.2, 1.92, "outer loop:\nevery 5\nepisodes", ha="center", va="center", fontsize=10.5, color=hard,
+            fontweight="bold")
+    for ext in ("png", "pdf"):
+        fig.savefig(out / f"system_vertical.{ext}", dpi=200, facecolor="white")
+    plt.close(fig)
+
+
 MOVE_COLORS = {"easier": "#257de0", "stay": "#d9d9d9", "harder": "#ec4647"}  # diverging: cool, neutral, warm
 DECISION_STATES = [("easy", "below"), ("easy", "inside"), ("easy", "above"), ("medium", "below"),
                    ("medium", "inside"), ("medium", "above"), ("hard", "below")]
 PERF_LABEL = {"below": "too hard", "inside": "in band", "above": "too easy"}
 
 
-def decisions_figure(out: Path, conditions: list[tuple[str, str]], low=2, high=8, window=5):
+def decisions_figure(out: Path, conditions: list[tuple[str, str]], low=2, high=8, window=5,
+                     name: str = "decisions"):
     """Share of easier / stay / harder moves after each kind of window, per controller (all seeds pooled)."""
     tables = {}
     for label, pattern in conditions:
         runs = sorted(glob.glob(pattern))
         tables[label] = (pd.concat([decision_table(load_windows(d, window, low, high)) for d in runs]), len(runs))
-    fig, axes = plt.subplots(1, len(conditions), figsize=(4.1 * len(conditions), 3.6), sharey=True,
+    fig, axes = plt.subplots(1, len(conditions), figsize=(4.1 * len(conditions) * FIG_SCALE, 3.6 * FIG_SCALE + 0.8 * (1 - FIG_SCALE)), sharey=True,
                              constrained_layout=True)
     ylabels = [f"{lvl.capitalize()}: {PERF_LABEL[perf]}" for lvl, perf in DECISION_STATES]
     y = np.arange(len(DECISION_STATES))[::-1]
@@ -162,7 +204,8 @@ def decisions_figure(out: Path, conditions: list[tuple[str, str]], low=2, high=8
                                 color="white" if move != "stay" else TEXT)
                 left += share
             ax.text(1.02, yi, f"n={len(sub)}", va="center", fontsize=7.5, color=TEXT_2)
-        ax.set_title(f"{label} ({n_runs} runs)", loc="left", fontsize=11, color=TEXT)
+        title = label if FIG_SCALE >= 1 else label.replace("Q-learning, no switch penalty", "Q, no switch penalty")
+        ax.set_title(f"{title} ({n_runs} runs)", loc="left", fontsize=11, color=TEXT)
         ax.set_xlim(0, 1)
         ax.set_xticks([0, 0.5, 1], ["0%", "50%", "100%"])
         ax.tick_params(colors=TEXT_2, labelsize=8.5, length=0)
@@ -170,25 +213,35 @@ def decisions_figure(out: Path, conditions: list[tuple[str, str]], low=2, high=8
             side.set_visible(False)
     axes[0].set_yticks(y, ylabels, fontsize=9, color=TEXT)
     handles = [Rectangle((0, 0), 1, 1, color=MOVE_COLORS[m]) for m in ("easier", "stay", "harder")]
-    fig.legend(handles, ["next level easier", "stay", "next level harder"], loc="outside upper right", ncol=3,
-               frameon=False, fontsize=9)
-    fig.suptitle("What each controller did after each kind of 5-episode window (band [2, 8] pipes)", fontsize=11,
-                 color=TEXT, x=0.01, ha="left")
+    names = ["next level easier", "stay", "next level harder"]
+    if FIG_SCALE >= 1:
+        fig.legend(handles, names, loc="outside upper right", ncol=3, frameon=False, fontsize=9)
+        fig.suptitle("What each controller did after each kind of 5-episode window (band [2, 8] pipes)",
+                     fontsize=11, color=TEXT, x=0.01, ha="left")
+    else:
+        fig.legend(handles, names, loc="outside lower center", ncol=3, frameon=False, fontsize=10)
     for ext in ("png", "pdf"):
-        fig.savefig(out / f"decisions.{ext}", dpi=200, facecolor="white")
+        fig.savefig(out / f"{name}.{ext}", dpi=200, facecolor="white")
     plt.close(fig)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=Path("docs/figures"))
+    ap.add_argument("--fig-scale", type=float, default=1.0, help="shrink data figures, keeping font sizes")
     args = ap.parse_args()
+    global FIG_SCALE
+    FIG_SCALE = args.fig_scale
     args.out.mkdir(parents=True, exist_ok=True)
     presets_figure(args.out)
     system_figure(args.out)
+    system_figure_vertical(args.out)
     decisions_figure(args.out, [("Rule-based", "results/phase4/p4_rule_s[0-4]_*"),
                                 ("Q-learning", "results/phase4/p4_qlearn_s[0-4]_*"),
                                 ("Q-learning, no switch penalty", "results/phase4_ablation/p4abl_*")])
+    if FIG_SCALE < 1:  # poster: rule vs Q-learning only, so the text stays large
+        decisions_figure(args.out, [("Rule-based", "results/phase4/p4_rule_s[0-4]_*"),
+                                    ("Q-learning", "results/phase4/p4_qlearn_s[0-4]_*")], name="decisions_2")
     print(f"wrote {args.out}/presets, system, decisions (.png and .pdf)")
 
 
