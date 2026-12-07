@@ -454,6 +454,14 @@ These are reported separately from the pre-planned comparison.
   all conditions.
   - The per-window signal (about 0.002, log scale) is far below the probe noise (SD 0.3–0.47).
   - Rewards are anticorrelated (lag-1 r ≈ −0.4), so the teacher chases noise.
+- **Very Hard follow-up (2026-12-07, requested by the user; provisional, for review).** Tests the premise
+  that a curriculum helps when the target cannot be learned directly. Results in `results/phase6_veryhard`.
+  - **Levels:** a gap-only ladder at Hard's 550 px spacing: L1 300, L2 260 (= Hard), L3 = target. Keeping the
+    spacing fixed gives transfer its best chance.
+  - **Oracle (30 seeds, 100 pipes):** gaps of 220 px and wider are winnable on 30/30 seeds; 200 px on 29/30.
+  - **Pilot:** fixed training at 220 and at 200 px (4 seeds each). The target is the narrowest gap that is
+    winnable but that fixed training fails to learn in 1M frames.
+  - **Main:** fixed target vs rule vs Q-learning (v1, the proposed architecture), 5 seeds each, on the ladder.
 
 ### Findings to carry forward
 
