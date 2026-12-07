@@ -3,8 +3,9 @@
 COMP 576 (Fall 2026) project: **Learning-Based Dynamic Difficulty Adjustment for Deep Reinforcement Learning Game Agents.**
 
 A DQN learns to play a Flappy Bird-style game while a separate tabular Q-learning controller picks
-Easy / Medium / Hard pipe spacing between episodes based on the player's recent performance.
-The learned controller is compared against fixed Medium difficulty and a rule-based threshold policy.
+Easy / Medium / Hard (pipe gap and spacing) between episodes based on the player's recent performance.
+The learned controller is compared against fixed Medium difficulty and a rule-based threshold policy, with
+follow-up controllers and a "Very Hard" target that fixed training cannot learn.
 
 **Deliverables:**
 - [Poster (48×36 in PDF)](docs/poster/poster.pdf)
@@ -50,6 +51,7 @@ pytest -q
 python scripts/train.py --config configs/train_medium.yaml --seed 0     # DQN at fixed Medium (1M frames)
 python scripts/train.py --config configs/train_rule.yaml --seed 0       # rule-based controller, band [2, 8]
 python scripts/train.py --config configs/train_qlearn.yaml --seed 0     # Q-learning controller, band [2, 8]
+python scripts/train.py --config configs/train_vh_rule.yaml --seed 0    # Very Hard ladder (also _fixed, _qlearn, _random)
 python scripts/compare_runs.py results/<dir> --out curves.png           # summary table + learning curves
 python scripts/controller_report.py results/<dir> --out levels.png --policy  # level shares, switches, Q-policy
 python scripts/reevaluate.py results/<dir> --last-k 5 --seeds 100       # final checkpoints on held-out seeds
@@ -60,6 +62,8 @@ python scripts/run_episodes.py --policy lookahead --episodes 10 --max-pipes 50
 python scripts/play.py --preset hard                                    # play it yourself (needs a display)
 python scripts/check_presets.py                                         # oracle: presets winnable + room for error
 python scripts/sweep_presets.py                                         # playability over a gap x spacing grid
+python scripts/make_figures.py --out docs/figures --veryhard            # concept, decision and Very Hard figures
+python scripts/make_poster.py --out docs/poster/poster.pdf              # the poster
 ```
 
 Each run writes `results/<name>_<timestamp>/` with `config.yaml`, `meta.json` (seed, git commit, args), and
@@ -68,8 +72,15 @@ Each run writes `results/<name>_<timestamp>/` with `config.yaml`, `meta.json` (s
 
 ## Results
 
-The write-up with all results and figures is in [docs/report.md](docs/report.md); the phase-by-phase
-design log is in [docs/plan.md](docs/plan.md).
+The write-up with all results and figures is in [docs/report.md](docs/report.md). The exact commands that
+regenerate every number and figure are in its Appendix A, and the result tables are in
+[docs/results/](docs/results/). The phase-by-phase design log is in [docs/plan.md](docs/plan.md).
+
+- **Main comparison:** neither adaptive controller beat fixed Medium on Medium; both were far better on Easy.
+  Q-learning did no better than the rule, and random levels matched both.
+- **Very Hard follow-up (10 seeds):** on a 200 px gap that fixed training fails to learn, the rule's ladder
+  raised the mean score from 7.5 to 11.6 pipes (p = 0.13), only in runs that reached the target; Q-learning and
+  random levels gained nothing.
 
 ## Plan
 
