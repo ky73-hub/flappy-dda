@@ -38,7 +38,8 @@ schedules produced much stronger play on Easy (73.6 and 47.2 versus 14.6 pipes) 
 Hard. The Q-learning controller was statistically indistinguishable from the rule; its decision logs show it
 learned to raise the difficulty but mostly not to lower it. A follow-up player trained only on Hard reached 37.7
 pipes on Hard but under one pipe on Easy and Medium: skill barely transferred between levels, so the adaptive
-schedules mostly divided practice time. In this setting, learned difficulty adjustment broadened the player's
+schedules mostly divided practice time. Follow-up controllers (a corrected Q-learning reward and a
+learning-progress teacher) did no better, and choosing the level at random matched both adaptive controllers. In this setting, learned difficulty adjustment broadened the player's
 skill without deepening it.
 \end{abstract}
 
@@ -229,7 +230,7 @@ seeds per level and capped at 100 pipes: 500 episodes per run and level. We repo
 are compared, so $p$-values are descriptive. Training is deterministic given the seed: re-running a
 configuration reproduces its logs exactly. After seeing these results we added a \emph{fixed Hard} condition
 (five seeds) to test whether Hard can be learned directly; it is reported separately. We also later trained seeds 5--9 of the three main conditions as a replication
-(Section~\ref{sec:replication}). \pending{follow-up controllers.}
+(Section~\ref{sec:replication}) and three follow-up controllers (Section~\ref{sec:followup}).
 
 % ======================================================================================================
 \section{Results}
@@ -330,13 +331,55 @@ permutation tests over all 184{,}756 relabellings) gives the same picture.
 $p=0.04$). The rule's gain is no longer significant ($p=0.35$).
 \end{itemize}
 
+\textbf{Follow-up controllers.}\label{sec:followup} After seeing these results we tested three more
+controllers (five seeds each, same budget and evaluation; Table~\ref{tab:followup}).
+\begin{itemize}
+\item \emph{Q-learning v2}: graded reward, i.e., outside the band, minus the relative distance to it, capped at 1;
+relative moves over 9 level-free states; optimistic initial values; no switch penalty. It targets the zero
+reward outside the band.
+\item A \emph{learning-progress} teacher~\cite{matiisen2017tscl}: it picks the level whose
+$\log(1+\text{pipes})$ changes fastest.
+\item A \emph{random level} for every window: variety without adaptation.
+\end{itemize}
+Results:
+\begin{itemize}
+\item Q-learning v2 now backed off after failing on Hard 64\% of the time (v1: 38\%) and on Medium 32\% (v1:
+4\%). It also moved up from a failing Easy 56\% of the time, because its states omit the level. Its Medium
+score fell below fixed Medium (7.1, $p=0.040$).
+\item The learning-progress teacher followed noisy Easy scores, spent 78\% of training on Easy and was worst on
+Medium (3.2, $p=0.008$).
+\item Random levels matched the rule and Q-learning on every score ($p\ge0.22$). The gains on Easy and Hard come
+from training on several levels, not from choosing them adaptively.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Follow-up controllers: mean held-out pipes over five seeds ($p$ against fixed Medium) and share of
+training frames on Easy.}
+\label{tab:followup}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+Condition & Easy & Medium & Hard & \% Easy \\
+\midrule
+Fixed Medium & 14.6 & \textbf{13.0} & 0.46 & 0 \\
+Rule-based & 73.6 (.008) & 9.9 (.39) & 0.86 (.063) & 51 \\
+Q-learning & 47.2 (.032) & 9.3 (.29) & 0.96 (.024) & 47 \\
+Q-learning v2 & 41.7 (.032) & 7.1 (.040) & 0.85 (.056) & 65 \\
+Learning progress & 50.2 (.024) & 3.2 (.008) & 0.64 (.32) & 78 \\
+Random level & 58.9 (.008) & 9.1 (.21) & 1.06 (.024) & 65 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ======================================================================================================
 \section{Discussion and Conclusion}
 
 \textbf{Expectations versus results.} We expected the learned controller to act as a curriculum: to start the
 player on Easy, move it up as it improved, and end with a better Medium player than fixed training. It did
 start on Easy and did move up, but it did not produce a better Medium player, did not learn Hard (although Hard
-is learnable directly), and did not beat a three-line rule. In this setting, learned difficulty adjustment \emph{broadened} the player's skill
+is learnable directly), and did not beat a three-line rule or a random choice of level. In this setting, learned difficulty adjustment \emph{broadened} the player's skill
 (far better on Easy, slightly better on Hard) without \emph{deepening} it. This is the ``no clear benefit''
 outcome the proposal anticipated, and it is informative.
 
@@ -352,6 +395,9 @@ averages that are noisy (exploration still ends some episodes early), while the 
 policies are barely more consistent than chance, and what it adds over the rule is mostly extra switching.
 (iv)~The player tolerates switching: doubling it had no measurable cost, so the penalty matters for
 readability, not learning.
+(v)~Adaptation itself added nothing measurable: random levels did as well as both controllers, and a controller
+that tracked its band better (Q-learning v2) did not help. The limit is the controller's objective, not how well
+it is pursued: keeping the player challenged does not improve a level it is not practising.
 
 \textbf{Implications.} A learned teacher is worth its complexity only if the target task is hard to learn
 directly and the teacher receives enough informative decisions; otherwise a threshold rule does as well.
@@ -364,9 +410,10 @@ large effects, and DQN scores fluctuate strongly between checkpoints; we mitigat
 and held-out seeds. One band and one window size were used in the main comparison.
 
 \textbf{Future directions.} A target that cannot be learned directly within the budget (for example a harder
-Hard); a teacher rewarded for learning progress~\cite{matiisen2017tscl}; more decisions per run, for example
-deciding every episode or carrying the table across runs; optimistic initialisation so the controller explores
-backing off; and more seeds to resolve differences of a few pipes.
+Hard); a teacher rewarded for the player's progress on the \emph{target} level rather than for a band or for
+progress on the level it chose; difficulty settings that share skills (gradual changes of gap and spacing);
+more decisions per run, for example deciding every episode or carrying the table across runs; and more seeds to
+resolve differences of a few pipes.
 
 % ======================================================================================================
 \section*{Code Availability}

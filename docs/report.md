@@ -325,6 +325,51 @@ seeds 0–4. The ten-seed numbers come from the same held-out re-evaluation (res
   - The difference is a fraction of one pipe, and neither controller gets anywhere near fixed Hard (37.7).
 - **No other Q-learning versus rule difference:** Easy p = 0.96, Medium p = 0.77, frames to reach p = 0.83.
 
+### 6.6 Follow-up controllers: can the controller be fixed?
+
+These three controllers were designed after seeing the results above, so they are exploratory. Each was run with 5 seeds (0–4), the
+same budget and the same held-out evaluation (`docs/results/summary_followup.csv`). The code is in
+[`follow_up.py`](../src/flappy_dda/difficulty/follow_up.py).
+- **Q-learning v2 (graded reward).** This version targets the reason the first controller did not back off:
+  the old reward paid 0 anywhere outside the band, so no move away from a failing level was ever rewarded.
+  - Reward: +1 inside the band; outside it, minus the relative distance to the band (capped at 1); plus a
+    progress term. No switch penalty.
+  - Actions: relative moves (easier / stay / harder) over 9 level-free states (band bucket × trend).
+  - Optimistic initial Q-values of 2.0.
+- **Learning-progress teacher** (after Matiisen et al., 2017). It chooses the level whose
+  log(1 + mean pipes) is changing fastest (smoothed per level, ε = 0.1).
+- **Random level.** A uniformly random level for every 5-episode window. This control has variety but no
+  adaptation.
+
+| Condition | Easy | Medium | Hard | Frames E / M / H | Switches |
+|---|---|---|---|---|---|
+| Fixed Medium | 14.6 | 13.0 | 0.46 | 0 / 100 / 0% | 0 |
+| Rule-based | 73.6, p = 0.008 | 9.9, p = 0.39 | 0.86, p = 0.063 | 51 / 47 / 2% | 81 |
+| Q-learning | 47.2, p = 0.032 | 9.3, p = 0.29 | 0.96, p = 0.024 | 47 / 41 / 12% | 164 |
+| Q-learning v2 | 41.7, p = 0.032 | 7.1, p = 0.040 | 0.85, p = 0.056 | 65 / 31 / 3% | 177 |
+| Learning progress | 50.2, p = 0.024 | 3.2, p = 0.008 | 0.64, p = 0.32 | 78 / 17 / 6% | 72 |
+| Random level | 58.9, p = 0.008 | 9.1, p = 0.21 | 1.06, p = 0.024 | 65 / 24 / 10% | 268 |
+
+*Mean held-out pipes over 5 seeds; p against fixed Medium (exact permutation test).*
+
+- **v2 backs off much more often, but scores did not improve.** In pooled decisions it now leaves a failing
+  Hard 64% of the time (v1: 38%) and a failing Medium 32% of the time (v1: 4%). Two problems remain:
+  - After Medium windows above the band it now moves harder 65% of the time (v1 moved *easier* 46% of the time).
+  - From a failing Easy it moves *harder* 56% of the time. Its states do not include the level, so "below
+    the band" on Easy shares values with "below the band" on Medium, where moving easier is right; on Easy,
+    "easier" does nothing.
+
+  It spent 65% of training on Easy and finished below fixed Medium on Medium (7.1 vs 13.0, p = 0.040). It does
+  not differ from the original Q-learner on any score (p ≥ 0.24).
+- **The learning-progress teacher was the worst on Medium** (3.2 pipes, p = 0.008; below Q-learning,
+  p = 0.016). Easy scores swing most, so it kept seeing "progress" there and spent 78% of training on Easy.
+- **Random levels matched both adaptive controllers on every score**:
+  - against the rule: Easy p = 0.22, Medium p = 0.80, Hard p = 0.33;
+  - against Q-learning: p ≥ 0.45.
+
+  Random levels give the same broad Easy and Hard gains and the same Medium cost. These gains come from
+  *training on several levels*, not from *choosing the levels adaptively*.
+
 ## 7. Discussion
 
 **Does learned difficulty adjustment help?** Not in this setting.
@@ -352,11 +397,17 @@ a learned teacher is worth its complexity.
      over the rule is mostly extra randomness: more switches and more Hard visits, with no evident benefit.
 4. **The player tolerates switching.** Removing the switch penalty doubled switching with no measurable
    cost, so the penalty matters for readability, not for learning.
+5. **Adaptation itself added nothing measurable.** Random levels did as well as both adaptive controllers
+   (Section 6.6). A controller that tracks its objective better (v2) or chases learning progress did not
+   help either. The limit is the objective, not how well the controller follows it. Keeping the player
+   "challenged" does not make it better at a level it is not practising.
 
 **What would give a learned teacher a better chance?**
 - **Harder targets.** A target task that cannot be learned directly within the budget, for example
   training for Hard or a harder Hard.
-- **A teacher driven by learning progress** (Matiisen et al., 2017) instead of a fixed band.
+- **A teacher rewarded for progress on the target level** (for example, held-out Medium score), instead of
+  a band or the progress on the level it chose. The learning-progress teacher we tried (Section 6.6) followed
+  noise on Easy.
 - **More decisions per run**, for example deciding every episode, or a teacher whose table carries over
   between runs.
 - **Longer budgets and more seeds.** Five seeds can only detect large effects; the Medium differences here

@@ -443,6 +443,13 @@ These are reported separately from the pre-planned comparison.
   - `lp`: a learning-progress teacher (Matiisen et al., 2017). It picks the level with the largest
     |smoothed change in log(1 + mean pipes)|, with ε = 0.1, and tries unvisited levels first.
   - `random`: a uniform random level each window, to control for variety without adaptation.
+- **Outcome (2026-12-07).**
+  - Ten seeds confirm the main results.
+  - v2 backs off more often but scores no better (Medium 7.1, p = 0.04 below fixed).
+  - The learning-progress teacher stays on Easy (Medium 3.2).
+  - Random levels match rule and Q-learning on every score.
+  - Conclusion: the controller's objective is the limit, not how well the controller pursues it.
+  - Next idea, not run: reward the teacher for progress on the target level.
 
 ### Findings to carry forward
 
