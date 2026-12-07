@@ -228,8 +228,8 @@ seeds per level and capped at 100 pipes: 500 episodes per run and level. We repo
 252 relabellings of the ten runs; with five seeds per group the smallest attainable $p$ is 0.008. Many metrics
 are compared, so $p$-values are descriptive. Training is deterministic given the seed: re-running a
 configuration reproduces its logs exactly. After seeing these results we added a \emph{fixed Hard} condition
-(five seeds) to test whether Hard can be learned directly; it is reported separately. \pending{seeds 5--9 and
-follow-up controllers.}
+(five seeds) to test whether Hard can be learned directly; it is reported separately. We also later trained seeds 5--9 of the three main conditions as a replication
+(Section~\ref{sec:replication}). \pending{follow-up controllers.}
 
 % ======================================================================================================
 \section{Results}
@@ -318,6 +318,17 @@ decision) next to the player (see the repository).
 runs per controller. On Easy ``easier'' is impossible, and on Hard ``harder'' is.}
 \label{fig:decisions}
 \end{figure*}
+
+\textbf{Replication with ten seeds.}\label{sec:replication} Pooling seeds 5--9 with seeds 0--4 (exact
+permutation tests over all 184{,}756 relabellings) gives the same picture.
+\begin{itemize}
+\item Easy: both controllers are far better than fixed Medium (rule 56.7 vs 21.1 pipes, $p=0.009$; Q-learning
+56.2, $p=0.006$).
+\item Medium: neither differs from fixed Medium (11.6; rule 9.2, $p=0.28$; Q-learning 9.9, $p=0.42$).
+\item Reaching 10 pipes on Medium: both are slower (385k frames vs 622k and 644k).
+\item Hard: Q-learning keeps its small gain (1.02 vs 0.66, $p=0.030$) and is slightly ahead of the rule (0.82,
+$p=0.04$). The rule's gain is no longer significant ($p=0.35$).
+\end{itemize}
 
 % ======================================================================================================
 \section{Discussion and Conclusion}

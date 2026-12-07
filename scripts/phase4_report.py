@@ -132,10 +132,12 @@ def summary(runs: pd.DataFrame, metrics: list[str], reference: str | None) -> pd
 
 
 DISPLAY = {"fixed": "Fixed\nMedium", "rule": "Rule-based", "qlearn": "Q-learning",
-           "qlearn_nopenalty": "Q, no switch\npenalty"}
+           "qlearn_nopenalty": "Q, no switch\npenalty", "hard": "Fixed\nHard",
+           "qlearn_v2": "Q-learning v2\n(graded reward)", "lp": "Learning\nprogress", "random": "Random\nlevel"}
 
 
-SHORT = {"fixed": "Fixed", "rule": "Rule", "qlearn": "Q-learn", "qlearn_nopenalty": "Q, no\npenalty"}
+SHORT = {"fixed": "Fixed", "rule": "Rule", "qlearn": "Q-learn", "qlearn_nopenalty": "Q, no\npenalty", "hard": "Hard",
+         "qlearn_v2": "Q v2", "lp": "LP", "random": "Random"}
 
 
 def label(cond: str) -> str:

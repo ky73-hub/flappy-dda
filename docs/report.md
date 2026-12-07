@@ -298,6 +298,33 @@ Setting the switch penalty to 0 (5 seeds):
 The penalty therefore controls how often the controller switches but has no detectable effect on how
 well the player learns. The DQN appears robust to frequent level changes between episodes.
 
+### 6.5 Replication: ten seeds
+
+After the main analysis we trained five more seeds (5–9) of the three main conditions and pooled them with
+seeds 0–4. The ten-seed numbers come from the same held-out re-evaluation (results in
+`docs/results/summary_10seed.csv`). The five-seed results above remain the primary analysis.
+
+| Condition | Easy | Medium | Hard | Frames to reach 10 on Medium | Frames E / M / H |
+|---|---|---|---|---|---|
+| Fixed Medium | 21.1 [2.2, 40.0] | 11.6 [8.1, 15.1] | 0.66 [0.34, 0.98] | 385k (10/10) | 0 / 100 / 0% |
+| Rule-based | 56.7 [38.2, 75.2], p = 0.009 | 9.2 [5.9, 12.6], p = 0.28 | 0.82 [0.65, 0.98], p = 0.35 | 622k (8/10), p < 0.001 | 53 / 46 / 2% |
+| Q-learning | 56.2 [41.1, 71.2], p = 0.006 | 9.9 [6.5, 13.2], p = 0.42 | 1.02 [0.90, 1.14], p = 0.030 | 644k (9/10), p = 0.011 | 53 / 36 / 10% |
+
+*Mean held-out pipes with 95% CI; p-values are exact permutation tests against fixed Medium
+(C(20, 10) = 184,756 relabellings).*
+
+- **The main conclusions hold.**
+  - Both adaptive controllers are much better on Easy.
+  - Neither differs from fixed Medium on Medium.
+  - Both are slower to reach 10 pipes on Medium.
+- **Hard:**
+  - Q-learning's small gain on Hard holds (p = 0.030).
+  - The rule's gain on Hard is no longer significant (p = 0.35; it was p = 0.063 with five seeds).
+  - With ten seeds Q-learning also edges out the rule on Hard (1.02 vs 0.82, p = 0.04). This is the only
+    Q-learning versus rule difference.
+  - The difference is a fraction of one pipe, and neither controller gets anywhere near fixed Hard (37.7).
+- **No other Q-learning versus rule difference:** Easy p = 0.96, Medium p = 0.77, frames to reach p = 0.83.
+
 ## 7. Discussion
 
 **Does learned difficulty adjustment help?** Not in this setting.
