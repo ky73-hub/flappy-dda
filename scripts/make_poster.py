@@ -109,7 +109,8 @@ def content() -> list:
         "controller picks Easy, Medium or Hard every five games. Against fixed difficulty and a hand-written rule, "
         "with equal training time and identical tests, the learned controller made players <b>much better on Easy "
         "and slightly better on Hard, but not better on Medium</b>, and it did no better than the simple rule. "
-        "It learned to raise the difficulty, but mostly not to lower it.", BODY))
+        "It learned to raise the difficulty, but mostly not to lower it. Players trained only on Hard mastered "
+        "Hard but could not play the easier levels: skill barely transferred between levels.", BODY))
 
     s += section("Background & Motivation")
     s.append(Paragraph("<b>Problem.</b> A game that is too hard early on gives a learner only failures; one that "
@@ -182,7 +183,10 @@ def content() -> list:
         ["Rule", "<b>73.6</b> (p=.008)", "9.9 (p=.39)", "0.86 (p=.06)"],
         ["Q-learning", "47.2 (p=.03)", "9.3 (p=.29)", "0.96 (p=.02)"],
         ["Q, no penalty", "63.1 (p=.02)", "11.0 (p=.42)", "1.07 (p=.02)"],
+        ["Fixed Hard*", "0.16", "0.34", "<b>37.7</b> (p=.008)"],
     ], [COL_W * 0.31, COL_W * 0.24, COL_W * 0.23, COL_W * 0.22]))
+    s.append(Paragraph("Means over 5 seeds; p vs fixed Medium (exact permutation test). *Follow-up run added "
+                       "after the main comparison.", SMALL))
     s.append(Spacer(1, 14))
     s.append(fig("final.png"))
     s.append(Paragraph("Final score per seed (dots), mean and 95% CI (black).", CAPTION))
@@ -193,20 +197,11 @@ def content() -> list:
         "adaptive runs spent their first 300–400k frames on Easy.",
         "<b>Easy: much better</b> with any adaptive schedule. Players trained only on Medium fail on <i>wider</i> "
         "gaps.",
-        "<b>Hard: small, consistent gain</b>, but nobody learns Hard (about 1 pipe).",
+        "<b>Hard: small gain</b> (about 1 pipe vs 0.5). Hard <i>is</i> learnable: fixed-Hard players reach "
+        "37.7, but the controllers spent only 2–12% of training there.",
+        "<b>Skills do not transfer:</b> Hard-trained players score under 1 pipe on Easy and Medium.",
         "<b>Q-learning ≈ rule</b> on every score (p ≥ 0.10).",
     ])
-    s.append(Paragraph("Where the training time went", H2))
-    s.append(table([
-        ["Condition", "Easy", "Medium", "Hard", "Switches"],
-        ["Fixed Medium", "0%", "100%", "0%", "0"],
-        ["Rule", "51%", "47%", "2%", "81"],
-        ["Q-learning", "47%", "41%", "12%", "164"],
-        ["Q, no penalty", "42%", "48%", "10%", "334"],
-    ], [COL_W * 0.32, COL_W * 0.15, COL_W * 0.17, COL_W * 0.15, COL_W * 0.21]))
-    s.append(Paragraph("Share of training frames per level, and level switches per run (means over 5 seeds). "
-                       "Six times more Hard practice gave Q-learning no measurable gain on Hard over the rule "
-                       "(0.96 vs 0.86 pipes, p = 0.60).", SMALL))
     s.append(Paragraph("Demo: the controller in a real run", H2))
     s.append(fig("demo_still.png"))
     s.append(Paragraph("Replay of a real training run: the player checkpoint at left; the controller's 5-episode "
@@ -225,16 +220,29 @@ def content() -> list:
         "Cause: with a zero-initialised table, staying (0) beats paying the switch penalty (−0.1). Without the "
         "penalty it backs off Hard (85%) but jumps up from a failing Easy (86%).",
     ])
+    s.append(Paragraph("Where the training time went", H2))
+    s.append(table([
+        ["Condition", "Easy", "Medium", "Hard", "Switches"],
+        ["Fixed Medium", "0%", "100%", "0%", "0"],
+        ["Rule", "51%", "47%", "2%", "81"],
+        ["Q-learning", "47%", "41%", "12%", "164"],
+        ["Q, no penalty", "42%", "48%", "10%", "334"],
+        ["Fixed Hard*", "0%", "0%", "100%", "0"],
+    ], [COL_W * 0.32, COL_W * 0.15, COL_W * 0.17, COL_W * 0.15, COL_W * 0.21]))
+    s.append(Paragraph("Share of training frames per level, and level switches per run (means over 5 seeds). "
+                       "Six times more Hard practice gave Q-learning no measurable gain on Hard over the rule "
+                       "(0.96 vs 0.86 pipes, p = 0.60).", SMALL))
     s += section("Conclusion")
     s.append(Paragraph("A learned difficulty controller <b>broadened</b> the player's skill but did not "
                        "<b>deepen</b> it, and added nothing over a three-line rule.", CALLOUT))
     s += bullets([
-        "Medium is learnable from scratch, so a curriculum only delays Medium practice.",
-        "Hard is out of reach in 1M frames whatever the schedule.",
+        "Skill is level-specific: practice on one level barely helps another, so a curriculum mostly "
+        "<i>divides</i> practice time.",
+        "Medium (and even Hard) is learnable from scratch, so starting easy only delays practice.",
         "The teacher learns from only about 400 noisy decisions per run.",
     ])
-    s.append(Paragraph("<b>By the final report:</b> a fixed-Hard baseline (does training directly on Hard work?) "
-                       "and 10 seeds per condition (both running).", BODY))
+    s.append(Paragraph("<b>By the final report</b> (running): a fixed controller reward (graded, relative moves), "
+                       "a learning-progress teacher, a random-level control, and 10 seeds per condition.", BODY))
     s.append(Paragraph("References", H2))
     for ref in [
         "[1] Mnih et al., Human-level control through deep RL, Nature 2015.",

@@ -236,12 +236,21 @@ evaluations per run; mean over 5 runs with a 95% CI band).*
    - A likely cause is that Easy's wider gaps and larger spacing produce observations outside the
      Medium-only training distribution (for example, room-above and room-below values never seen at
      Medium).
-3. **A small, consistent gain on Hard, but nobody learns Hard.**
+3. **A small, consistent gain on Hard, but the adaptive players never learn Hard.**
    - The adaptive players roughly doubled fixed Medium's Hard score, with the Q-learning variants'
      intervals clear of fixed Medium's mean. In absolute terms, though, every condition clears about 1
      pipe on Hard.
    - Q-learning sent 12% of training frames to Hard against the rule's 2% (p = 0.008), with no
      measurable payoff (0.96 vs 0.86 pipes, p = 0.60).
+   - **Follow-up: Hard is learnable directly.** Five players trained only on Hard (added after the main
+     comparison) reached 37.7 pipes on Hard (95% CI [16.2, 59.2]; 56% of episodes ≥ 20 pipes; every seed
+     beat every other condition, p = 0.008).
+   - **Skill does not transfer.** The same Hard-trained players scored 0.16 on Easy and 0.34 on Medium.
+     Together with the Medium-trained players' weakness on Easy, this shows each player is good only at
+     the level it practised.
+   - The "Hard" preset, hardest by the oracle's room for error, was not hardest for the learner:
+     Hard-trained players scored higher on Hard than Medium-trained players on Medium. A plausible cause
+     is that closer pipes give more reward per frame.
 4. **Q-learning ≈ rule.** A direct Q-learning vs rule-based test found no significant difference on any
    score (Easy p = 0.10, Medium p = 0.87, Hard p = 0.60).
 5. **The pilots were misleading.** In the 2-seed pilot (Section 6.1), Q-learning looked best on Medium
@@ -304,9 +313,10 @@ a learned teacher is worth its complexity.
 1. **The curriculum's premise does not hold for Medium.** A curriculum helps when the target task is too
    hard to learn directly. Here a DQN learns Medium from scratch: fixed Medium passes 10 pipes by about
    325k frames. Spending early training on Easy only delays Medium practice.
-2. **Hard looks out of reach within this budget for this player, whatever the schedule.** Q-learning gave
-   Hard six times the rule's exposure for no gain. Hard is probably not just "more of Medium". At 550 px
-   spacing the bird must already be setting up for the next gap while passing the current one.
+2. **Skill is level-specific, so a curriculum mostly divides practice time.** Hard is learnable directly
+   (fixed Hard: 37.7 pipes), but Hard-trained players cannot play the easier levels, and Medium-trained
+   players are weak on Easy. With so little transfer, earlier levels give little to build on. The adaptive
+   controllers spent only 2–12% of training on Hard, far too little to learn it.
 3. **The teacher's learning problem is small, short and non-stationary.**
    - **Short.** About 400 decisions per run, from rewards that depend on a player who keeps changing.
    - **Noisy.** Window averages of 5 training episodes are noisy performance signals, because even

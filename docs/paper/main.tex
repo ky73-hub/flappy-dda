@@ -36,8 +36,10 @@ Neither adaptive controller improved performance on Medium, the reference level 
 training versus 9.9 for the rule and 9.3 for Q-learning), and fixed training reached it faster. Both adaptive
 schedules produced much stronger play on Easy (73.6 and 47.2 versus 14.6 pipes) and a small, consistent gain on
 Hard. The Q-learning controller was statistically indistinguishable from the rule; its decision logs show it
-learned to raise the difficulty but mostly not to lower it. \pending{fixed-Hard sentence}
-In this setting, learned difficulty adjustment broadened the player's skill without deepening it.
+learned to raise the difficulty but mostly not to lower it. A follow-up player trained only on Hard reached 37.7
+pipes on Hard but under one pipe on Easy and Medium: skill barely transferred between levels, so the adaptive
+schedules mostly divided practice time. In this setting, learned difficulty adjustment broadened the player's
+skill without deepening it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -225,8 +227,9 @@ seeds per level and capped at 100 pipes: 500 episodes per run and level. We repo
 95\% $t$-interval and compare each condition with fixed Medium by a two-sided exact permutation test over all
 252 relabellings of the ten runs; with five seeds per group the smallest attainable $p$ is 0.008. Many metrics
 are compared, so $p$-values are descriptive. Training is deterministic given the seed: re-running a
-configuration reproduces its logs exactly. \pending{A fixed-Hard condition and seeds 5--9 were added afterwards
-and are reported separately.}
+configuration reproduces its logs exactly. After seeing these results we added a \emph{fixed Hard} condition
+(five seeds) to test whether Hard can be learned directly; it is reported separately. \pending{seeds 5--9 and
+follow-up controllers.}
 
 % ======================================================================================================
 \section{Results}
@@ -285,7 +288,12 @@ produce observations (for example, larger room above and below the bird) that a 
 \textbf{A small, consistent gain on Hard.} The adaptive players roughly doubled fixed Medium's Hard score, but
 in absolute terms every condition cleared about one pipe on Hard. Q-learning sent 12\% of training frames to
 Hard against the rule's 2\% ($p=0.008$) with no measurable payoff (0.96 vs 0.86 pipes, $p=0.60$).
-\pending{fixed-Hard result: training directly on Hard reaches XX pipes on Hard but XX on Easy and Medium.}
+Hard is nevertheless learnable: players trained only on Hard reached 37.7 pipes on Hard (95\% CI
+[16.2, 59.2]; 56\% of episodes reached 20 pipes; every seed beat every other condition, $p=0.008$), but scored
+0.16 on Easy and 0.34 on Medium. Skill is specific to the level practised, in both directions. Note also that
+the ``Hard'' preset, hardest by the oracle's room for error, was not hardest for the learner: Hard-trained
+players scored higher on Hard than Medium-trained players on Medium, plausibly because closer pipes give more
+reward per frame.
 
 \textbf{Q-learning $\approx$ rule.} A direct Q-learning versus rule test found no significant difference on any
 score (Easy $p=0.10$, Medium $p=0.87$, Hard $p=0.60$). Removing the switch penalty doubled switching (334 vs
@@ -316,8 +324,8 @@ runs per controller. On Easy ``easier'' is impossible, and on Hard ``harder'' is
 
 \textbf{Expectations versus results.} We expected the learned controller to act as a curriculum: to start the
 player on Easy, move it up as it improved, and end with a better Medium player than fixed training. It did
-start on Easy and did move up, but it did not produce a better Medium player, did not learn Hard, and did not
-beat a three-line rule. In this setting, learned difficulty adjustment \emph{broadened} the player's skill
+start on Easy and did move up, but it did not produce a better Medium player, did not learn Hard (although Hard
+is learnable directly), and did not beat a three-line rule. In this setting, learned difficulty adjustment \emph{broadened} the player's skill
 (far better on Easy, slightly better on Hard) without \emph{deepening} it. This is the ``no clear benefit''
 outcome the proposal anticipated, and it is informative.
 
@@ -325,7 +333,9 @@ outcome the proposal anticipated, and it is informative.
 (i)~A curriculum helps when the target is too hard to learn directly, but a DQN learns Medium from scratch
 (10 pipes by about 325k frames), so starting on Easy only delayed Medium practice.
 (ii)~The DQN's skill is specific to the levels it practises: Medium-only players fail on wider gaps, and
-adaptive players are good at what they spent time on. \pending{fixed-Hard: does Hard practice transfer?}
+adaptive players are good at what they spent time on; players trained only on Hard cannot play the easier levels
+at all. With so little transfer, a curriculum cannot build on earlier levels and mostly divides practice time
+between them; the adaptive controllers, which spent 2--12\% of training on Hard, never practised it enough.
 (iii)~The teacher's problem is small, short and non-stationary: about 400 decisions per run, from five-episode
 averages that are noisy (exploration still ends some episodes early), while the player keeps changing. Its
 policies are barely more consistent than chance, and what it adds over the rule is mostly extra switching.
