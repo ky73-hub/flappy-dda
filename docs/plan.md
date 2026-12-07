@@ -62,7 +62,7 @@ beyond debugging and demos.
 is playable and that they differ in difficulty.
 **Open:** How to quantify "well separated", for example the score gap of a heuristic agent across presets.
 
-## Phase 2: DQN player (fixed Medium)
+## Phase 2: DQN player (fixed Medium) *(done on branch `phase-2`, see decision log)*
 
 **Goal:** A DQN player that reliably learns at Medium and clearly beats a random-action baseline.
 
@@ -249,12 +249,100 @@ against the raw state.
 room-for-error ordering. The real test is a DQN trained at Medium and evaluated on all three presets. If
 Medium turns out too hard for the DQN within budget, revisit the presets.
 
+### Phase 2 (2026-12-06, branch `phase-2`)
+
+**Infrastructure:**
+- [training.py](../src/flappy_dda/training.py) runs one player under one difficulty controller for a fixed
+  budget of environment steps. Every `eval_interval` steps it evaluates the greedy player and saves a
+  checkpoint.
+- [evaluate.py](../src/flappy_dda/evaluation/evaluate.py) runs greedy evaluation on all three presets
+  with fixed seeds (900,000,000 + i, kept far from training-episode seeds), capped at 100 pipes per
+  episode. Episodes run in lockstep with one batched network call per frame.
+- `FixedController` provides the `select()` / `observe()` interface that Phase 3 controllers will
+  implement.
+- Configs support `base:` inheritance and `--set section.key=value` overrides.
+- [compare_runs.py](../scripts/compare_runs.py) produces summary tables and learning curves.
+
+**Throughput (i5-1135G7, 4 cores / 8 threads, 8 runs in parallel):** about 220 steps/s per run when
+updating every step, and about 700 steps/s when updating every 4 steps.
+
+**Pilot batch 1** (500k steps, 2 seeds, Medium training; mean pipes at the final checkpoint on
+Easy / Medium / Hard):
+
+| Variant | Easy | Medium | Hard |
+|---|---|---|---|
+| A: parent reward, 50% flap exploration | 0.5 | 0.8 | 0.1 |
+| B: parent reward, 10% flap exploration | 0.1 | 0.2 | 1.8 |
+| C: pipe reward (survive 0, pipe +1, any collision −1), 10% flap | **30.8 ± 8.9** | **12.1 ± 4.6** | 0.5 |
+| D: parent reward, 10% flap, update every 4 steps | 1.0 | 0.8 | 0.3 |
+
+- **The parent reward fails.** The +0.1 per-frame survival bonus dominates the return, and a pipe crash
+  (−1) is cheaper than a floor crash (−5).
+- **Exploration rates.** With 10% exploration flaps, early episodes still end at the ceiling (staying
+  level needs about 1%). The agent first learns to stop hitting the ceiling, then dies at pipes, and only
+  under reward C does it learn to pass them.
+- **Separation.** The C agent, trained only on Medium, scores Easy > Medium > Hard. This is early
+  evidence that the presets are well separated.
+- **Instability.** Evaluation scores swing a lot between checkpoints. Phase 4 should summarise a run by
+  averaging its last several evaluations, or its area under the curve, rather than by one checkpoint.
+
+**Pilot batch 2** (pipe reward; 2 seeds; the mean of each run's last 5 evaluations at an equal 500k
+steps; Medium / Easy / Hard):
+- C (update every step): 10.4 / 16.3 / 7.7.
+- E (C + 3% exploration flaps): 7.5 / 17.1 / 0.5.
+- F (update every 4 steps): 4.9 / 5.3 / 0.4, rising to 11.4 on Medium by 1M.
+- G (F + learning rate 4e-4): 3.9 / 23.3 / 0.2.
+- H (G + 3% flaps): 6.8 / 37.8 / 0.5.
+
+Updating every 4 steps needs about twice the steps to match C, so its ~3× speed is only about a 1.5× real
+gain. The higher learning rate and the lower flap rate don't help. Medium plateaus around 5–12 pipes,
+and Easy swings between 0 and 100 from one checkpoint to the next.
+
+**Exploration noise caps training episodes.** C's training episodes average about 1.5 pipes while its
+greedy evaluations reach about 10. At epsilon 0.05 with 10% exploration flaps, a stray flap happens about
+once every 200 frames (≈1.4 pipes at Medium), and one stray flap is usually fatal. As a result:
+- (a) the player rarely trains deep into an episode;
+- (b) training-episode scores, which are the difficulty controllers' input, would sit at 1–2 pipes
+  regardless of the player's skill.
+
+A lower final epsilon should fix both; it is tested next.
+
+**Action repeat** ([wrappers.py](../src/flappy_dda/env/wrappers.py), `agent.action_repeat`). It is
+optional and part of the agent interface. The agent decides every k frames: the action on the first frame,
+then no-op, so a flap is still exactly one flap. The training budget now counts game frames, so runs with
+different repeats compare at equal interaction.
+
+**Pilot round 3** (pipe reward, 500k frames; Medium / Easy / Hard, mean of the last 5 evaluations):
+- C replicated on 4 seeds: 7.4 ± 3.3 / 8.4 / 3.8.
+- I (200k buffer): 8.3 / 28.4 / 0.2.
+- **J (action repeat 2): 14.7 ± 1.1 / 46.9 / 0.0.**
+- K (target sync every 4k): 1.0 / 6.7 / 0.1.
+
+**Pilot round 4** (on top of J):
+- J on 4 seeds: 10.5 ± 4.2 on Medium at 500k.
+- **O (J + final epsilon 0.01, 4 seeds): 13.7 ± 4.3 at 500k and 13.9 ± 5.8 at 1M on Medium. It plateaus
+  by about 500k frames.** Training episodes now average 4–7 pipes instead of 1.5.
+- N (O + 200k buffer, 2 seeds): 14.3 ± 8.7 at 1M. No reliable gain.
+- Medium-trained players never learn Hard (about 0.6 pipes), which leaves room for a curriculum to help.
+- 1M frames takes about 38 minutes per run with 8 runs in parallel.
+
+**Frozen for Phases 3–4** ([train_medium.yaml](../configs/train_medium.yaml),
+[default.yaml](../configs/default.yaml)):
+- Reward: +1 per pipe, −1 for any collision, no survival bonus.
+- Action repeat 2.
+- DQN as ported (128-64 MLP, Adam at 1e-4, gamma 0.99 per decision, 50k buffer, batch 64,
+  Double-DQN, Huber loss, gradient clipping at 1.0), with one update per decision and a target sync every
+  500 decisions.
+- Epsilon 1 → 0.01 over 50k decisions (100k frames); 10% of exploratory actions are flaps.
+- **Budget: 1M frames.**
+- Evaluation every 25k frames on 10 fixed seeds per preset, capped at 100 pipes; success means ≥ 20 pipes.
+- **Phase 2 exit met.** Random play scores ≤ 0.12 mean pipes on the evaluation seeds (scripts/eval_baselines.py,
+  100 seeds); the frozen setup reaches about 14 on Medium across 4 seeds.
+
 ### Findings to carry forward
 
-- **Phase 2, exploration.** A uniform random policy clears 0 pipes in 200 episodes because it hits the
-  ceiling every time. A policy that flaps 5% of the time also cleared 0 pipes, in 10 episodes. "Beat
-  random" is a trivial bar, and epsilon=1 exploration with 50/50 actions may never reach a pipe. Consider
-  exploration that rarely flaps, or a better baseline.
+- **Phase 2, exploration** (resolved). Uniform random play hits the ceiling, so exploratory actions now
+  flap only 10% of the time and the final epsilon is 0.01.
 - **Phase 2, compute.** CPU only: about 640 DQN training steps/s on one thread, and 8 threads is slower.
   Run seeds and conditions as parallel single-thread processes (8 cores). Updating every 4 steps instead of
   every step should give roughly 4× more throughput. The AMD GPU is not worth setting up for a 4→128→64→2

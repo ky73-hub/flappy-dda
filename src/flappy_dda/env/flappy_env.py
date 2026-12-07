@@ -93,12 +93,12 @@ class GameConfig:
 
 @dataclass(frozen=True)
 class RewardConfig:
-    """Per-step rewards. Defaults are the parent's code values; tuned in Phase 2."""
+    """Per-frame rewards, frozen in Phase 2. (Parent: survive 0.1, pipe 1, pipe hit -1, boundary -5.)"""
 
-    survive: float = 0.1
+    survive: float = 0.0
     pipe: float = 1.0  # replaces the survive reward on the frame a pipe is cleared
     pipe_collision: float = -1.0
-    boundary_collision: float = -5.0  # floor or ceiling
+    boundary_collision: float = -1.0  # floor or ceiling
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> "RewardConfig":

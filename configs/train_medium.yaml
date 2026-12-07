@@ -1,0 +1,29 @@
+# Phase 2: DQN player trained at fixed Medium difficulty. Hyperparameters frozen 2026-12-06 after four
+# pilot rounds (see docs/plan.md). All Phase 3/4 conditions inherit this file and change only `train.controller`.
+base: default.yaml
+
+dqn:
+  hidden_sizes: [128, 64]
+  lr: 1.0e-4
+  gamma: 0.99                   # per agent decision (= 2 frames with action_repeat 2)
+  buffer_size: 50000
+  batch_size: 64
+  learning_starts: 500          # decisions
+  train_freq: 1                 # one gradient update per decision
+  target_update_interval: 500   # decisions
+  eps_start: 1.0
+  eps_end: 0.01                 # 0.05 made stray flaps end most training episodes within ~1.5 pipes
+  eps_decay_steps: 50000        # decisions (= 100k frames)
+  explore_flap_prob: 0.1        # exploratory actions flap 10% of the time (uniform 50% hits the ceiling)
+  double_dqn: true
+  grad_clip: 1.0
+
+train:
+  total_steps: 1000000          # game frames (environment steps), identical for every condition
+  controller: fixed
+  fixed_preset: medium
+  max_episode_pipes: 200
+  eval_interval: 25000          # frames
+  eval_seeds: 10
+  eval_max_pipes: 100
+  success_threshold: 20

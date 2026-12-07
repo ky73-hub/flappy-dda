@@ -41,6 +41,10 @@ pytest -q
 ## Scripts
 
 ```bash
+python scripts/train.py --config configs/train_medium.yaml --seed 0     # DQN at fixed Medium (1M frames)
+python scripts/train.py --seed 0 --set train.controller=rule --set "train.controller_params={low: 2, high: 8}"
+python scripts/compare_runs.py results/<dir> --out curves.png           # summary table + learning curves
+python scripts/eval_baselines.py                                        # random-action baselines on eval seeds
 python scripts/run_episodes.py --policy random --episodes 100           # baseline policy, logs to results/
 python scripts/run_episodes.py --policy lookahead --episodes 10 --max-pipes 50
 python scripts/play.py --preset hard                                    # play it yourself (needs a display)
@@ -49,7 +53,8 @@ python scripts/sweep_presets.py                                         # playab
 ```
 
 Each run writes `results/<name>_<timestamp>/` with `config.yaml`, `meta.json` (seed, git commit, args), and
-`episodes.csv` (one row per episode).
+`episodes.csv` (one row per episode). Training runs add `evals.csv` (greedy evaluation on all presets every
+25k frames), `checkpoints/`, `controller.jsonl`, and `final.pt`.
 
 ## Plan
 

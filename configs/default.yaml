@@ -20,11 +20,19 @@ game:
   gap_center_max: 650
   max_steps: null       # optional episode cap (truncation); decided in Phase 2
 
-rewards:                # parent code values (its README listed different ones); tuned in Phase 2
-  survive: 0.1
+# Frozen in Phase 2 (pilot batch 1): reward pipes, penalise any collision, no survival bonus.
+# The parent's values (+0.1 survive, +1 pipe, -1 pipe hit, -5 floor/ceiling hit) failed to learn
+# to pass pipes: the per-frame bonus dominated and a pipe crash was cheaper than a floor crash.
+rewards:
+  survive: 0.0
   pipe: 1.0
   pipe_collision: -1.0
-  boundary_collision: -5.0
+  boundary_collision: -1.0
+
+# Agent interface (not game mechanics): the agent decides every `action_repeat` frames,
+# flapping at most on the first of them. Frozen in Phase 2 (pilot round 3).
+agent:
+  action_repeat: 2
 
 # Difficulty used when no preset is given: the Medium preset (configs/presets.yaml), which is the parent's default:
 # 300 px gap, and 144 frames between spawns x 5 px/frame = 720 px spacing.

@@ -38,6 +38,9 @@ class DQNConfig:
     eps_start: float = 1.0  # (parent)
     eps_end: float = 0.05  # (parent)
     eps_decay_steps: int = 100_000  # linear decay over env steps (parent: 5000 episodes)
+    # Probability that an exploratory (random) action is action 1 = flap. 0.5 is uniform
+    # epsilon-greedy; lower values explore without flying straight into the ceiling.
+    explore_flap_prob: float = 0.5
     double_dqn: bool = True  # (parent)
     grad_clip: float = 1.0  # (parent)
     device: str = "cpu"
@@ -109,22 +112,22 @@ class ReplayBuffer:
 class DQNAgent:
     def __init__(self, obs_dim: int, n_actions: int, config: DQNConfig | None = None, seed: int = 0):
         self.cfg = config or DQNConfig()
-        self.obs_dim = obs_dim
-        self.n_actions = n_actions
+        self.obs_dim = int(obs_dim)  # plain ints, so checkpoints load with torch.load(weights_only=True)
+        self.n_actions = int(n_actions)
         self.device = torch.device(self.cfg.device)
         self.rng = np.random.default_rng(seed)
 
         # Seed network init independently of global torch state.
         torch_gen_state = torch.random.get_rng_state()
         torch.manual_seed(seed)
-        self.policy_net = QNetwork(obs_dim, n_actions, self.cfg.hidden_sizes).to(self.device)
+        self.policy_net = QNetwork(self.obs_dim, self.n_actions, self.cfg.hidden_sizes).to(self.device)
         torch.random.set_rng_state(torch_gen_state)
-        self.target_net = QNetwork(obs_dim, n_actions, self.cfg.hidden_sizes).to(self.device)
+        self.target_net = QNetwork(self.obs_dim, self.n_actions, self.cfg.hidden_sizes).to(self.device)
         self.target_net.load_state_dict(self.policy_net.state_dict())
         self.target_net.eval()
 
         self.optimizer = torch.optim.Adam(self.policy_net.parameters(), lr=self.cfg.lr)
-        self.buffer = ReplayBuffer(self.cfg.buffer_size, obs_dim, self.rng)
+        self.buffer = ReplayBuffer(self.cfg.buffer_size, self.obs_dim, self.rng)
         self.env_steps = 0
         self.updates = 0
 
@@ -143,6 +146,8 @@ class DQNAgent:
 
     def act(self, obs: np.ndarray, greedy: bool = False) -> int:
         if not greedy and self.rng.random() < self.epsilon:
+            if self.n_actions == 2:
+                return int(self.rng.random() < self.cfg.explore_flap_prob)
             return int(self.rng.integers(self.n_actions))
         return int(self.q_values(obs)[0].argmax())
 
