@@ -42,8 +42,10 @@ pytest -q
 
 ```bash
 python scripts/train.py --config configs/train_medium.yaml --seed 0     # DQN at fixed Medium (1M frames)
-python scripts/train.py --seed 0 --set train.controller=rule --set "train.controller_params={low: 2, high: 8}"
+python scripts/train.py --config configs/train_rule.yaml --seed 0       # rule-based controller, band [2, 8]
+python scripts/train.py --config configs/train_qlearn.yaml --seed 0     # Q-learning controller, band [2, 8]
 python scripts/compare_runs.py results/<dir> --out curves.png           # summary table + learning curves
+python scripts/controller_report.py results/<dir> --out levels.png --policy  # level shares, switches, Q-policy
 python scripts/eval_baselines.py                                        # random-action baselines on eval seeds
 python scripts/run_episodes.py --policy random --episodes 100           # baseline policy, logs to results/
 python scripts/run_episodes.py --policy lookahead --episodes 10 --max-pipes 50

@@ -1,0 +1,10 @@
+# Phase 3/4 condition: rule-based difficulty controller. Everything else is inherited unchanged.
+base: train_medium.yaml
+
+train:
+  controller: rule
+  controller_params:
+    low: 2            # window mean pipes <= low  -> one level easier
+    high: 8           # window mean pipes >= high -> one level harder
+    window: 5         # training episodes per decision
+    start_level: easy

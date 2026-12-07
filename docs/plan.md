@@ -81,7 +81,7 @@ and hyperparameters are frozen for all later conditions.
 **Open:** Reward shaping (per-pipe reward against survival bonus). Whether evaluation episodes need a pipe
 cap so a strong player's episodes stay bounded.
 
-## Phase 3: Difficulty controllers
+## Phase 3: Difficulty controllers *(done on branch `phase-3`, see decision log)*
 
 **Goal:** Three interchangeable controllers behind one interface. Each looks at recent player performance
 and picks the next episode's difficulty.
@@ -338,6 +338,60 @@ different repeats compare at equal interaction.
 - Evaluation every 25k frames on 10 fixed seeds per preset, capped at 100 pipes; success means ≥ 20 pipes.
 - **Phase 2 exit met.** Random play scores ≤ 0.12 mean pipes on the evaluation seeds (scripts/eval_baselines.py,
   100 seeds); the frozen setup reaches about 14 on Medium across 4 seeds.
+
+### Phase 3 (2026-12-06, branch `phase-3`), provisional, for review
+
+Controller settings (`configs/train_rule.yaml`, `configs/train_qlearn.yaml`, both inherit
+`train_medium.yaml` unchanged):
+- **Decision granularity:** one decision every 5 training episodes. The window's mean pipes cleared is the
+  performance signal. Every run starts on Easy.
+- **Target band: [2, 8] mean pipes per window.**
+- **Rule-based:** at or below 2, go easier; at or above 8, go harder; otherwise stay.
+- **Q-learning:**
+  - 27 states (level × below/inside/above the band × trend down/flat/up versus the last window at the same
+    level, ±1 pipe tolerance), with actions Easy/Medium/Hard.
+  - Reward = 1 if inside the band + Δpipes / 8 versus the last window at that level − 0.1 per switch.
+  - Alpha 0.2, gamma 0.9, epsilon 0.1. The table is learned online, fresh in each run.
+
+Pilots: 2 seeds × {rule, qlearn} × bands {[2,8], [3,15]}, 1M frames (`results/phase3`). The table shows
+the mean of the last 5 evaluations; fixed Medium is the Phase 2 reference (4 seeds).
+
+| Condition | Easy | Medium | Hard | Training frames E/M/H |
+|---|---|---|---|---|
+| Fixed Medium | 15.8 | 13.9 ± 5.8 | 0.6 | 0/100/0% |
+| Q-learning [2,8] | 33.1 | 15.3 ± 9.0 | 1.1 | 35/53/12% |
+| Rule [2,8] | 68.6 | 4.7 ± 1.2 | 0.8 | 65/35/0% |
+| Q-learning [3,15] | 75.3 | 5.8 ± 1.8 | 1.4 | 80/12/8% |
+| Rule [3,15] | 56.9 | 3.2 ± 2.6 | 0.0 | 95/5/0% |
+
+- **[3,15] is too demanding.** The player rarely averages 15 pipes over a window during training (epsilon
+  0.01 still causes deaths), so both controllers stay mostly on Easy and Medium skill suffers. [2,8]
+  matches what training episodes actually reach (4–7 pipes on Medium).
+- **Q-learning is non-trivial (exit criterion met).** An early "stay put" phase (staying beat paying the
+  switch penalty while nothing was in band) resolved on its own once the player started clearing pipes.
+  Both seeds switch often (96 and 309 switches) and end mostly on Medium. The greedy policies are noisy and
+  differ between seeds, which is expected from about 400 decisions over 27 states with epsilon 0.1. This
+  is a limitation to report, not something to fix.
+- **The rule-based controller is conservative.** It almost never reaches Hard and spends about 65% of
+  frames on Easy. That is a legitimate baseline behaviour for this band.
+- No changes to the Q reward were needed; the candidate fixes (graded reward, optimistic initialisation)
+  were not applied.
+- Diagnostics: `scripts/controller_report.py` prints per-run level shares, decisions, switches and the
+  final greedy Q-policy, and plots the level share over training.
+
+### Phase 4 (2026-12-06, branch `phase-4`), provisional, for review
+
+- **Design:** 3 conditions (fixed Medium, rule [2,8], Q-learning [2,8]) × 5 seeds (0–4), fresh runs, 1M
+  frames each, everything else frozen (`results/phase4`). Run as 8 parallel single-thread processes,
+  about 80 minutes in total.
+- **Primary metric:** greedy mean pipes on Medium, summarised per run as the mean of its last 5
+  evaluations (the last 125k frames) and reported as mean ± 95% CI over seeds. Secondary metrics: Easy and
+  Hard scores, success rate (≥ 20 pipes), area under the learning curve, and controller diagnostics.
+- **Planned extra:** re-evaluate each run's final checkpoint on a larger seed set (for example 100 seeds
+  per preset), since the 10-seed in-training evaluations are noisy.
+- **Statistics:** descriptive tables with 95% CIs, plus Welch's t-test for adaptive versus fixed on Medium.
+  With n = 5 these are indicative only.
+- **Ablation:** a Q-learning run without the switch penalty, if time allows after the main runs.
 
 ### Findings to carry forward
 

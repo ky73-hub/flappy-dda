@@ -1,0 +1,17 @@
+# Phase 3/4 condition: tabular Q-learning difficulty controller. Everything else is inherited unchanged.
+base: train_medium.yaml
+
+train:
+  controller: qlearn
+  controller_params:
+    low: 2              # target band for window mean pipes (same as the rule-based controller)
+    high: 8
+    window: 5           # training episodes per decision
+    start_level: easy
+    alpha: 0.2
+    gamma: 0.9
+    epsilon: 0.1
+    band_reward: 1.0
+    progress_weight: 1.0
+    switch_penalty: 0.1
+    trend_tolerance: 1.0
