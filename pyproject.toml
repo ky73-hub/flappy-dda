@@ -15,6 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+media = ["reportlab", "imageio", "imageio-ffmpeg"]   # poster PDF and demo video
 
 [build-system]
 requires = ["setuptools>=61"]
