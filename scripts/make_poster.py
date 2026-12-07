@@ -92,7 +92,7 @@ def title_bar(canvas, doc):
     canvas.drawString(MARGIN, H - 2.35 * inch,
                       "Learning-based dynamic difficulty adjustment for a DQN game agent: a controlled comparison")
     canvas.setFont("Sans", 32)
-    canvas.drawString(MARGIN, H - 3.2 * inch, "Kishan Yerneni  ·  Rice University  ·  COMP/ELEC 576, Fall 2026")
+    canvas.drawString(MARGIN, H - 3.2 * inch, "Kishan Yerneni  ·  Rice University  ·  COMP/ELEC 576, Fall 2026  ·  github.com/ky73-hub/flappy-dda")
     canvas.setFillColor(colors.HexColor(ACCENT))
     canvas.rect(0, H - TITLE_H - 0.12 * inch, W, 0.12 * inch, stroke=0, fill=1)
     canvas.restoreState()

@@ -6,6 +6,12 @@ A DQN learns to play a Flappy Bird-style game while a separate tabular Q-learnin
 Easy / Medium / Hard pipe spacing between episodes based on the player's recent performance.
 The learned controller is compared against fixed Medium difficulty and a rule-based threshold policy.
 
+**Deliverables:**
+- [Poster (48×36 in PDF)](docs/poster/poster.pdf)
+- [Paper, IEEE LaTeX source](docs/paper/main.tex) (compile on Overleaf; see [docs/paper/README.md](docs/paper/README.md))
+- [Full report](docs/report.md)
+- [Controller demo video](docs/demo/controller_demo.mp4)
+
 See [docs/proposal.md](docs/proposal.md) for the full proposal and [docs/plan.md](docs/plan.md) for the
 phase roadmap and decision log.
 
