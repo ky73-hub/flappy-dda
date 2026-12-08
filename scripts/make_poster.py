@@ -194,7 +194,7 @@ def content() -> list:
         ["Random level*", "65%", "24%", "10%", "268"],
         ["Target progress*", "60%", "23%", "17%", "92"],
     ], [COL_W * 0.32, COL_W * 0.15, COL_W * 0.17, COL_W * 0.15, COL_W * 0.21]))
-    s.append(Paragraph("Share of training frames per level; switches per run (5-seed means).", SMALL))
+    s.append(Paragraph("Share of training frames per level; switches per run (5-seed means). *Follow-ups, defined in 4 (cont.).", SMALL))
     s.append(Paragraph("Demo: the controller in a real run", H2))
     demo = fig("demo_still.png", COL_W * 0.6)
     t = Table([[demo, Paragraph("A real run: the player (left); the controller's window, band, Q-values and "
@@ -219,7 +219,7 @@ def content() -> list:
         ["Random level*", "58.9 (p=.008)", "9.1 (p=.21)", "1.06 (p=.02)"],
         ["Target progress*", "38.0 (p=.02)", "2.8 (p=.008)", "1.02 (p=.12)"],
     ], [COL_W * 0.31, COL_W * 0.24, COL_W * 0.23, COL_W * 0.22]))
-    s.append(Paragraph("Means over 5 seeds; p vs fixed Medium. *Follow-up run. With 10 seeds: Easy p ≤ .009, "
+    s.append(Paragraph("Means over 5 seeds; p vs fixed Medium. *Follow-up, see 4 (cont.). With 10 seeds: Easy p ≤ .009, "
                        "Medium p ≥ .28.", SMALL))
     s.append(Spacer(1, 14))
     s.append(fig("final.png"))
@@ -230,7 +230,7 @@ def content() -> list:
         "<b>Easy: much better, Hard: slightly</b> (about 1 pipe vs 0.5) with any adaptive schedule.",
         "<b>Skills do not transfer:</b> fixed-Hard players score under 1 pipe on Easy and Medium.",
         "<b>New: adapting added nothing.</b> Random levels matched both controllers (p ≥ .22): the gains come "
-        "from practising several levels.",
+        "from practicing several levels.",
     ])
     s.append(Paragraph("When the target is too hard to learn directly", H2))
     s.append(Paragraph("<b>Ladder:</b> gap 300 → 260 → <b>200 px</b> (Very Hard), all at 550 px spacing. "
@@ -264,12 +264,12 @@ def content() -> list:
         "<b>It mostly did not lower it:</b> after failing on Medium it backed off only 4% (rule: 100%).",
         "Cause: outside the band every level pays 0, so staying beats paying the switch penalty (−0.1).",
     ])
-    s.append(Paragraph("Can it be fixed? Follow-ups", H2))
+    s.append(Paragraph("Can it be fixed? Follow-ups*", H2))
     s += bullets([
-        "<b>Graded reward (Q v2):</b> backs off more often; scores no better.",
-        "<b>Learning-progress teacher [4]:</b> stuck on Easy (78%).",
-        "<b>Target-progress teacher:</b> its reward was mostly test noise; worst on Medium.",
-        "<b>Random levels:</b> as good as either controller.",
+        "<b>Q v2, graded:</b> outside the band it pays minus the distance to the band, not 0, and has no switch "
+        "penalty. It backed off more after failing (Hard 64% vs 38%), but scored no better.",
+        "<b>Learning progress [4]:</b> picks the level improving fastest; stuck on Easy (78%).",
+        "<b>Target progress:</b> rewarded by gains in a Medium test score; mostly noise.",
     ])
     s += section("5. Conclusion")
     s.append(Paragraph("A learned controller broadened skill but did not deepen it. Even on a target too hard to "
@@ -296,9 +296,8 @@ def content() -> list:
     ]:
         s.append(Paragraph(ref, SMALL))
     s.append(Spacer(1, 12))
-    s.append(Paragraph("<b>Acknowledgements.</b> Study and experiments designed by Kishan Yerneni. Claude "
-                       "(Anthropic), an AI assistant, implemented the system and ran the experiments to this "
-                       "design.", SMALL))
+    s.append(Paragraph("<b>Acknowledgements.</b> Study, system and experiments designed by Kishan Yerneni. Claude "
+                       "(Anthropic), an AI assistant, ran the experiments.", SMALL))
     return s
 
 
