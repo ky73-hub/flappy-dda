@@ -25,7 +25,7 @@ FIG = Path("docs/poster/figures")
 W, H = 48 * inch, 36 * inch
 MARGIN, GUTTER, TITLE_H = 0.85 * inch, 0.7 * inch, 4.0 * inch
 NCOLS = 4
-FOOTER_H = 0.45 * inch
+FOOTER_H = 0
 COL_W = (W - 2 * MARGIN - (NCOLS - 1) * GUTTER) / NCOLS
 
 DARK, ACCENT, TEXT, TEXT_2, RULE, SOFT = "#0f4a96", "#f47230", "#191919", "#555555", "#d0d0d0", "#eef4fc"
@@ -44,8 +44,8 @@ BULLET = ParagraphStyle("bullet", parent=BODY, leftIndent=34, bulletIndent=4, sp
                         bulletFontName="Sans-Bold", bulletFontSize=26.5)
 SMALL = ParagraphStyle("small", parent=BODY, fontSize=20, leading=26, textColor=TEXT_2, spaceAfter=6)
 CAPTION = ParagraphStyle("caption", parent=SMALL, fontName="Sans-Oblique", spaceAfter=16)
-H1 = ParagraphStyle("h1", fontName="Sans-Bold", fontSize=46, leading=54, textColor=DARK, spaceBefore=6,
-                    spaceAfter=14)
+H1 = ParagraphStyle("h1", fontName="Sans-Bold", fontSize=42, leading=50, textColor="white", backColor=DARK,
+                    borderPadding=(6, 16, 10, 16), spaceBefore=26, spaceAfter=26)
 H2 = ParagraphStyle("h2", fontName="Sans-Bold", fontSize=30, leading=38, textColor=TEXT, spaceBefore=8,
                     spaceAfter=6)
 CALLOUT = ParagraphStyle("callout", parent=BODY, fontName="Sans-Bold", fontSize=29, leading=39, textColor=DARK,
@@ -94,15 +94,14 @@ def title_bar(canvas, doc):
                       "Learning-based dynamic difficulty adjustment for a DQN game agent: a controlled comparison")
     canvas.setFont("Sans", 32)
     canvas.drawString(MARGIN, H - 3.2 * inch, "Kishan Yerneni  ·  Rice University  ·  COMP/ELEC 576, Fall 2026  ·  github.com/ky73-hub/flappy-dda")
+    logo_h, pad = 2.5 * inch, 0.3 * inch
+    logo_w = logo_h * 3835 / 1500
+    x0, y0 = W - MARGIN - logo_w - 2 * pad, H - TITLE_H / 2 - logo_h / 2 - pad
+    canvas.setFillColor(colors.white)
+    canvas.roundRect(x0, y0, logo_w + 2 * pad, logo_h + 2 * pad, 0.25 * inch, stroke=0, fill=1)
+    canvas.drawImage(str(FIG / "rice_logo.png"), x0 + pad, y0 + pad, logo_w, logo_h, mask="auto")
     canvas.setFillColor(colors.HexColor(ACCENT))
     canvas.rect(0, H - TITLE_H - 0.12 * inch, W, 0.12 * inch, stroke=0, fill=1)
-    canvas.setStrokeColor(colors.HexColor(RULE))
-    canvas.setLineWidth(1.5)
-    canvas.line(MARGIN, MARGIN + 0.33 * inch, W - MARGIN, MARGIN + 0.33 * inch)
-    canvas.setFillColor(colors.HexColor(TEXT_2))
-    canvas.setFont("Sans", 20)
-    canvas.drawString(MARGIN, MARGIN, "Study and experiments designed by Kishan Yerneni. Claude (Anthropic), an AI "
-                      "assistant, implemented the system and ran the experiments to this design.")
     canvas.restoreState()
 
 
@@ -116,7 +115,7 @@ VH = dict(n="10", fixed="7.5", rule="11.6", q="7.1", rnd="7.1", rule_p=".13", q_
 def content() -> list:
     s: list = []
     # ---------------------------------------------------------------- column 1: abstract, background
-    s += section("Abstract")
+    s += section("1. Abstract")
     s.append(Paragraph(
         "Game-playing AI agents are usually trained at one fixed difficulty, even though their skill changes a lot "
         "during training. We ask whether a second, small learning agent that <b>chooses the game's difficulty</b> "
@@ -127,7 +126,7 @@ def content() -> list:
         "and only in runs that reached the target.",
         BODY))
 
-    s += section("Background & Motivation")
+    s += section("2. Background & Motivation")
     s.append(Paragraph("<b>Problem.</b> In our game a bird flaps through gaps between moving pipes. A game that is "
                        "too hard early on gives a learner only failures; one that stays easy later teaches little. "
                        "Can the training difficulty itself be <i>learned</i>?", BODY))
@@ -149,12 +148,13 @@ def content() -> list:
     s.append(fig("system_vertical.png", COL_W * 0.8))
     s.append(Paragraph("Two learners: the DQN plays every frame; the controller picks the level every 5 episodes.",
                        CAPTION))
-    s.append(Paragraph("<b>Dataset.</b> None is fixed: the player generates its own data online (1M frames, "
+    s.append(Paragraph("Dataset", H2))
+    s.append(Paragraph("None is fixed: the player generates its own data online (1M frames, "
                        "about 2,000 episodes per run). Tests use seeds never trained on.", BODY))
     s.append(FrameBreak())
 
     # ---------------------------------------------------------------- column 2: experimentation / model
-    s += section("Experimentation & Model")
+    s += section("3. Experimentation & Model")
     s.append(Paragraph("<b>Data: generated levels.</b> Seeded random pipes; difficulty changes only the gap and "
                        "spacing, never physics. An exact check proved every preset winnable.", BODY))
     s.append(fig("presets.png"))
@@ -207,7 +207,7 @@ def content() -> list:
     s.append(FrameBreak())
 
     # ---------------------------------------------------------------- column 3: results
-    s += section("Results")
+    s += section("4. Results")
     s.append(table([
         ["Mean pipes (held-out)", "Easy", "Medium", "Hard"],
         ["Fixed Medium", "14.6", "<b>13.0</b>", "0.46"],
@@ -255,7 +255,7 @@ def content() -> list:
     s.append(FrameBreak())
 
     # ---------------------------------------------------------------- column 4: controller, demo, conclusion
-    s += section("Results: inside the controller")
+    s += section("4. Results (cont.): the controller")
     s.append(fig("decisions_2.png"))
     s.append(Paragraph("Decisions after each kind of 5-episode window (5 runs each, pooled).", CAPTION))
     s += bullets([
@@ -271,7 +271,7 @@ def content() -> list:
         "<b>Target-progress teacher:</b> its reward was mostly test noise; worst on Medium.",
         "<b>Random levels:</b> as good as either controller.",
     ])
-    s += section("Conclusion")
+    s += section("5. Conclusion")
     s.append(Paragraph("A learned controller broadened skill but did not deepen it. Even on a target too hard to "
                        "learn directly, only the rule's ladder showed a gain, and only when it reached the target.",
                        CALLOUT))
@@ -284,7 +284,7 @@ def content() -> list:
     s.append(Paragraph("<b>Report:</b> all experiments are complete; the paper adds full details. <b>Future work:</b> more "
                        "Very Hard seeds; a teacher rewarded for staying on the target.",
                        BODY))
-    s.append(Paragraph("References", H2))
+    s += section("6. References")
     for ref in [
         "[1] Mnih et al., Human-level control through deep RL, Nature 2015.",
         "[2] Hunicke, The case for dynamic difficulty adjustment in games, ACE 2005.",
@@ -295,6 +295,10 @@ def content() -> list:
         "[7] van Hasselt et al., Deep RL with double Q-learning, AAAI 2016.",
     ]:
         s.append(Paragraph(ref, SMALL))
+    s.append(Spacer(1, 12))
+    s.append(Paragraph("<b>Acknowledgements.</b> Study and experiments designed by Kishan Yerneni. Claude "
+                       "(Anthropic), an AI assistant, implemented the system and ran the experiments to this "
+                       "design.", SMALL))
     return s
 
 
