@@ -178,13 +178,8 @@ def plot_curves(curves: pd.DataFrame, conditions: list[str], out: Path, smooth: 
         style(ax)
     axes[0].set_ylabel("mean pipes cleared (10 seeds)", color=TEXT_2)
     handles, labels = axes[0].get_legend_handles_labels()
-    if FIG_SCALE >= 1:
-        fig.legend(handles, labels, loc="outside upper right", ncol=len(conditions), frameon=False, fontsize=9)
-        fig.suptitle("Greedy evaluation during training (mean over runs, 95% CI band"
-                     + (f", rolling mean of {smooth} evals per run)" if smooth > 1 else ")"), color=TEXT, fontsize=12,
-                     x=0.01, ha="left")
-    else:
-        fig.legend(handles, labels, loc="outside lower center", ncol=len(conditions), frameon=False, fontsize=10)
+    # No suptitle: the paper and poster captions describe the figure, and a title row collided with the legend.
+    fig.legend(handles, labels, loc="outside lower center", ncol=len(conditions), frameon=False, fontsize=10)
     fig.savefig(out, dpi=200, facecolor="white")
     fig.savefig(out.with_suffix(".pdf"), facecolor="white")
 

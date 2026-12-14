@@ -25,21 +25,17 @@ COMP/ELEC 576: Introduction to Deep Learning, Fall 2026}}
 
 % ======================================================================================================
 \begin{abstract}
-Game-playing AI agents are usually trained at one fixed difficulty, even though their skill changes greatly
-during training. We test whether a second, small learning agent that chooses the game's difficulty can help a
-deep reinforcement learning (RL) player learn. A Deep Q-Network (DQN) learns a Flappy Bird-style game while a
-27-state tabular Q-learning controller picks Easy, Medium or Hard every five training episodes. We compare it
-with fixed Medium difficulty and a hand-written threshold rule at an equal budget of one million game frames,
-and evaluate every player on the same held-out games. Neither adaptive controller improved performance on
-Medium, the reference level (13.0 mean pipes for fixed training versus 9.9 for the rule and 9.3 for
-Q-learning), though both produced much stronger play on Easy (73.6 and 47.2 versus 14.6). The Q-learning
-controller was indistinguishable from the rule; it learned to raise the difficulty but mostly not to lower it.
-Skill barely transferred between levels, so the adaptive schedules mostly divided practice time, and three
-follow-up teachers did no better than choosing the level at random. With a target that fixed training could
-not learn (a 200~px gap reached through a gap-only ladder), the rule raised the mean score on the target from
-7.5 to 11.6 pipes over ten seeds, but not significantly ($p=0.13$) and only in runs that reached the target and
-stayed; the learned controller gained nothing. In this setting, learned difficulty adjustment broadened the
-player's skill without deepening it.
+Game-playing AI agents are usually trained at one fixed difficulty, even though their skill grows greatly
+during training. We test whether a second, small learning agent that chooses the difficulty can help an AI
+player learn a Flappy Bird-style game. The player is a neural network trained by deep reinforcement learning,
+that is, by trial and error from rewards; the second agent picks Easy, Medium or Hard every five games. We
+compare it with always training on Medium and with a simple hand-written rule, giving every player the same
+amount of practice and testing all of them on the same unseen games. The learned controller did not produce a
+better Medium player (9.3 pipes cleared on average, versus 13.0 for fixed training), but its players were far
+better on Easy (47.2 versus 14.6). It did no better than the rule, and choosing the level at random did as
+well: skill barely carried over between levels, so changing the level mostly divided practice time. Even with
+a target level too hard to learn directly, only the rule showed a gain, and it was not statistically
+significant. Adjusting difficulty broadened the player's skill without deepening it.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -49,7 +45,11 @@ deep reinforcement learning, curriculum learning, dynamic difficulty adjustment,
 % ======================================================================================================
 \section{Introduction and Motivation}
 
-In most reinforcement learning work the environment's difficulty is fixed for the whole of training, even though the agent's ability changes from nothing to expert. A setting that is too hard early on
+In reinforcement learning (RL), an agent learns a task by trial and error: it acts, receives a numerical
+reward (here, a point for each pipe it passes), and gradually comes to prefer the actions that earn more
+reward. Deep RL uses a neural network to estimate how good each action is in each
+situation~\cite{mnih2015dqn}. In most RL work the environment's difficulty is fixed for the whole of training,
+even though the agent's ability changes from nothing to expert. A setting that is too hard early on
 yields almost only failures, which carry little information; a setting that stays easy later offers little
 left to learn. Game designers face the same mismatch with human players and answer it with \emph{dynamic
 difficulty adjustment} (DDA), which matches challenge to ability~\cite{hunicke2005dda}. Machine learning
@@ -90,19 +90,31 @@ bias~\cite{vanhasselt2016ddqn}. Our player uses both.
 player~\cite{hunicke2005dda}. Curriculum learning showed that the order and difficulty of training examples
 can change what a learner acquires~\cite{bengio2009curriculum}. Teacher-student curriculum learning gives task
 selection to a separate teacher that tracks the student's learning progress~\cite{matiisen2017tscl}; it is the
-closest relative of our controller. Related work generates levels with an MDP-guided DDA
-system~\cite{biemer2023dda} or designs environments adversarially to induce a curriculum~\cite{dennis2020paired}.
+closest relative of our controller. Surveys of curricula for RL~\cite{narvekar2020survey,portelas2020acl}
+describe many such automatic teachers: bandits that pick the task with the fastest learning
+progress~\cite{graves2017acl}, replay of the levels with the most left to learn~\cite{jiang2021plr},
+environments designed adversarially to induce a curriculum~\cite{dennis2020paired}, and, for games, levels
+generated by an MDP-guided DDA system~\cite{biemer2023dda}.
 
-We do not claim to invent adaptive difficulty or two-agent training. We study a deliberately small instance
-(three discrete tasks, a tabular teacher, two coupled difficulty parameters) under a fixed, fair evaluation,
-and compare it against the simple baselines a practitioner would try first.
+\textbf{Gap and novelty.} Automatic teachers are usually shown in large task spaces with sophisticated
+teachers, where it is hard to tell how much the teacher itself contributes, while most game DDA work adapts
+to human players and measures their experience rather than what they end up able to do. We do not claim to
+invent adaptive difficulty or two-agent training. What is new here is the setting and the controls:
+game-style DDA applied to a deep RL player rather than a human; difficulty levels calibrated by an exact
+feasibility oracle (Section~\ref{sec:env}); a deliberately minimal learned teacher (three levels, 27 states)
+compared at an equal budget with the cheapest alternatives, a threshold rule and a random choice of level; and
+every player scored on the same fixed levels, so a teacher cannot look good by choosing easy games for itself.
 
 % ======================================================================================================
 \section{Methods}
 
-\subsection{Game environment and ``dataset''}
+\subsection{Game environment and ``dataset''}\label{sec:env}
 
-The game is a Gymnasium environment rewritten from the author's earlier project. Physics is in float pixels:
+The game is a Gymnasium~\cite{towers2024gymnasium} environment rewritten from the author's earlier project.
+We modified the parent game in five ways: integer-truncated motion became float physics; pipe gap centres are
+drawn from a continuous range instead of three fixed heights; the ceiling is the screen top; two pipes are
+always generated ahead, so the observation describes the real next pipe even before it is on screen; and the
+gap and spacing became parameters that define the difficulty levels. Physics is in float pixels:
 gravity $0.25$\,px/frame$^2$, flap velocity $-12$\,px/frame, pipe speed $5$\,px/frame, pipe width 104\,px,
 a $68\times48$\,px bird, and a 900\,px playfield. An episode ends on any collision. Gap centres are drawn
 uniformly from $[250, 650]$\,px, one draw per pipe from a seeded generator, so a seed gives the same gap
@@ -137,7 +149,7 @@ cleared, $-1$ on any collision, and 0 otherwise.
 \subsection{Player: Deep Q-Network}
 
 A multilayer perceptron ($7\rightarrow128\rightarrow64\rightarrow2$, ReLU) outputs Q-values for \{no-op,
-flap\}. Training uses Double DQN targets~\cite{vanhasselt2016ddqn}, Huber loss, Adam (learning rate
+flap\}. Training uses Double DQN targets~\cite{vanhasselt2016ddqn}, Huber loss, Adam~\cite{kingma2015adam} (learning rate
 $10^{-4}$), gradient clipping at 1.0, discount 0.99 per decision, batch size 64, one gradient update per
 decision and a target-network sync every 500 decisions. The agent decides every two frames (the action on the
 first frame, a no-op on the second, so a flap remains one impulse). Exploration $\epsilon$ decays linearly from
@@ -176,7 +188,17 @@ is usually fatal, so training episodes averaged about 1.5 pipes whatever the pla
 the controllers, which see training episodes, would have been blind, and $\epsilon=0.01$ raised training
 episodes to 4--7 pipes. A $[3, 15]$ target band kept both controllers on Easy for 80--95\% of training; we used
 $[2, 8]$, which matches what training episodes actually reach. In addition, uniform random exploration flaps
-half the time and pins the bird to the ceiling, so exploratory actions flap only 10\% of the time.
+half the time and pins the bird to the ceiling, so exploratory actions flap only 10\% of the time; lowering
+this to 3\% made Medium worse (7.5 versus 10.4 pipes).
+
+Several speed and stability changes also failed. Updating the network every four decisions ran about three
+times faster but needed about twice as many frames to reach the same score, a net gain of only about
+$1.5\times$. A $4\times$ higher learning rate (3.9 versus 4.9 pipes, both with four-decision updates)
+and a $4\times$ larger buffer (8.3 versus 7.4, within noise) did not help, and syncing the target network every
+4k decisions instead of 500 collapsed learning (1.0 pipes). The largest single gain came from deciding every
+two frames instead of every frame (14.7 versus 7.4 pipes), probably because it halves the number of decisions
+between a flap and its consequence. Finally, a two-seed controller pilot was misleading: Q-learning looked best
+on Medium (15.3 pipes against 13.9 for fixed training), but with five seeds it was not.
 
 \begin{table}[t]
 \caption{What we tried: pilot runs (2--4 seeds each, 500k--1M frames; full log in the repository), scored by
@@ -245,13 +267,19 @@ evaluations per run; mean of five runs with a 95\% CI band).}
 \label{fig:curves}
 \end{figure*}
 
+\textbf{In brief.} Training on several levels made players far better on levels a fixed-Medium player never
+practised, but no controller produced a better player on Medium, the level that matters most, and choosing
+levels adaptively did no better than choosing them at random. The paragraphs below give the evidence;
+Section~\ref{sec:discussion} explains why.
+
 \textbf{No gain on the reference level.} Both adaptive controllers finished below fixed Medium on Medium
 (Table~\ref{tab:main}), though every difference lies well within the spread between
 seeds ($p\geq0.29$). Fixed Medium also learned Medium fastest: its smoothed score first reached 10 pipes at
 325k frames on average (5/5 runs), against 606k for the rule (4/5 runs, $p=0.024$) and 506k for Q-learning
 (4/5 runs). The adaptive runs spent most of their first 300--400k frames on Easy (Fig.~\ref{fig:curves}).
 With less than half the Medium practice (41--48\% of frames) they reached 70--85\% of fixed Medium's final
-Medium score.
+Medium score, consistent with the shortfall coming from less practice on Medium rather than from worse
+learning.
 
 \textbf{Much better on Easy.} Every adaptive condition far exceeded fixed Medium on Easy; every rule-based run
 beat every fixed run. Players trained only on Medium generalised poorly to the \emph{easier} setting (14.6
@@ -308,6 +336,13 @@ from training on several levels, not from choosing them adaptively.
 average, against window-to-window noise with a standard deviation of 0.31--0.47. Consecutive rewards were
 anticorrelated (lag-1 $r\approx-0.4$): it chased noise.
 \end{itemize}
+
+\textbf{What is new in these results.} Automatic curricula aim to beat uniform task
+sampling~\cite{graves2017acl,matiisen2017tscl}; here a random choice of level matched every adaptive teacher,
+because skill barely carried over between levels, so any schedule mostly divides practice time. The decision
+analysis (Fig.~\ref{fig:decisions}) also shows \emph{why} the learned teacher fell short, which final scores
+alone would hide: it learned to raise the difficulty but not to lower it, and a teacher rewarded for the right
+objective faced a learning signal more than 150 times smaller than its measurement noise.
 
 \begin{table}[t]
 \centering
@@ -385,7 +420,7 @@ mean over runs).}
 \end{figure*}
 
 % ======================================================================================================
-\section{Discussion and Conclusion}
+\section{Discussion and Conclusion}\label{sec:discussion}
 
 \textbf{Expectations versus results.} We expected the learned controller to act as a curriculum and end with a
 better Medium player than fixed training. It started the player on Easy and moved it up, but it did not produce
@@ -411,7 +446,7 @@ and what it adds over the rule is mostly extra switching, which the player toler
 controllers. On the Very Hard ladder the rule was ahead of random levels by 4.5 pipes ($p=0.09$), so adaptation
 may matter there.
 (v)~Even the right objective cannot be learned within one run: a teacher rewarded directly for Medium progress
-faced a signal about 150 times smaller than its measurement noise.
+faced a signal more than 150 times smaller than its measurement noise.
 
 \textbf{Implications.} A learned teacher is worth its complexity only if the target task is hard to learn
 directly, the teacher receives enough informative decisions, and its objective values practice on the target;
@@ -442,13 +477,13 @@ reviewed the implementation and corrected it where issues were found; interprete
 edited the poster and this report. Claude implemented the system and ran the experiments to this design (see
 Use of AI Tools).
 
-\bibliographystyle{IEEEtran}
-\bibliography{refs}
-
 \section*{Use of AI Tools}
 The author designed the study, the system architecture and the experiments. Claude (Anthropic), an AI
 assistant, implemented the system and ran the experiments following the author's design, and documented its
 changes for the author's review; the author reviewed the implementation and corrected it where issues were
 found. Claude then drafted this paper from the results, and the author reviewed and edited it.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
 
 \end{document}
