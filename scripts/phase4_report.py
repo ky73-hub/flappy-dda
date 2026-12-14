@@ -176,7 +176,7 @@ def plot_curves(curves: pd.DataFrame, conditions: list[str], out: Path, smooth: 
         ax.set_ylim(bottom=0)
         ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v / 1000:.0f}k"))
         style(ax)
-    axes[0].set_ylabel("mean pipes cleared (10 seeds)", color=TEXT_2)
+    axes[0].set_ylabel("mean pipes cleared (10 eval games)", color=TEXT_2)
     handles, labels = axes[0].get_legend_handles_labels()
     # No suptitle: the paper and poster captions describe the figure, and a title row collided with the legend.
     fig.legend(handles, labels, loc="outside lower center", ncol=len(conditions), frameon=False, fontsize=10)

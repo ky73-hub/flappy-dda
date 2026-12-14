@@ -272,6 +272,8 @@ practised, but no controller produced a better player on Medium, the level that 
 levels adaptively did no better than choosing them at random. The paragraphs below give the evidence;
 Section~\ref{sec:discussion} explains why.
 
+\subsection{Main comparison}
+
 \textbf{No gain on the reference level.} Both adaptive controllers finished below fixed Medium on Medium
 (Table~\ref{tab:main}), though every difference lies well within the spread between
 seeds ($p\geq0.29$). Fixed Medium also learned Medium fastest: its smoothed score first reached 10 pipes at
@@ -310,7 +312,8 @@ per-state majority in 65\% of states, only slightly above the 56--59\% expected 
 \centering
 \includegraphics[width=0.95\textwidth]{figures/decisions.pdf}
 \caption{Share of easier, stay and harder decisions after each kind of five-episode window, pooled over five
-runs per controller. On Easy ``easier'' is impossible, and on Hard ``harder'' is.}
+runs per controller. ``Too hard'', ``in band'' and ``too easy'' mean a window mean below, inside or above the
+target band of $[2, 8]$ pipes. On Easy ``easier'' is impossible, and on Hard ``harder'' is.}
 \label{fig:decisions}
 \end{figure*}
 
@@ -319,7 +322,8 @@ runs per controller. On Easy ``easier'' is impossible, and on Hard ``harder'' is
 (56.7 and 56.2 vs 21.1 pipes, $p\le0.009$), no better on Medium (9.2 and 9.9 vs 11.6, $p\ge0.28$) and slower to
 reach 10 pipes on Medium; Q-learning keeps a small gain on Hard (1.02 vs 0.66, $p=0.030$).
 
-\textbf{Follow-up controllers.}\label{sec:followup} After seeing these results we tested four more
+\subsection{Follow-up controllers}\label{sec:followup}
+After seeing these results we tested four more
 controllers (five seeds each, same budget and evaluation; Table~\ref{tab:followup}): \emph{Q-learning v2}, with a
 graded reward outside the band (minus the relative distance to it), relative moves over 9 level-free states and
 no switch penalty; a \emph{learning-progress} teacher~\cite{matiisen2017tscl} that picks the level whose
@@ -431,7 +435,7 @@ Hard) without \emph{deepening} it. Even with a target that could not be learned 
 (Section~\ref{sec:veryhard}), only the rule's ladder showed a gain, and it was not significant.
 
 \textbf{How the design shaped the results.}
-(i)~A curriculum helps when the target is too hard to learn directly, but a DQN learns Medium from scratch
+(i)~A curriculum is expected to help most when the target is too hard to learn directly, but a DQN learns Medium from scratch
 (10 pipes by about 325k frames), so starting on Easy only delayed Medium practice. When we made the target
 too hard to learn directly, the rule's ladder raised the mean target score by about half, with large variation
 between seeds: it helped in runs that climbed to the target early and stayed, and not in runs that got there

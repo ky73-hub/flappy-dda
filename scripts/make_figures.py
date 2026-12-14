@@ -68,9 +68,6 @@ def presets_figure(out: Path, seed: int = 900_000_000, view: float = 1620.0):
     for ax in axes:
         ax.text(g.screen_width / 2, 25, "visible screen", ha="center", va="top", fontsize=7.5, color=TEXT_2,
                 zorder=5)
-    if FIG_SCALE >= 1:
-        fig.suptitle("Difficulty presets, drawn to scale on the same seed: only the gap and the spacing change",
-                     fontsize=11, color=TEXT, x=0.01, ha="left")
     for ext in ("png", "pdf"):
         fig.savefig(out / f"presets.{ext}", dpi=200, facecolor="white")
     plt.close(fig)
@@ -214,12 +211,8 @@ def decisions_figure(out: Path, conditions: list[tuple[str, str]], low=2, high=8
     axes[0].set_yticks(y, ylabels, fontsize=9, color=TEXT)
     handles = [Rectangle((0, 0), 1, 1, color=MOVE_COLORS[m]) for m in ("easier", "stay", "harder")]
     names = ["next level easier", "stay", "next level harder"]
-    if FIG_SCALE >= 1:
-        fig.legend(handles, names, loc="outside upper right", ncol=3, frameon=False, fontsize=9)
-        fig.suptitle("What each controller did after each kind of 5-episode window (band [2, 8] pipes)",
-                     fontsize=11, color=TEXT, x=0.01, ha="left")
-    else:
-        fig.legend(handles, names, loc="outside lower center", ncol=3, frameon=False, fontsize=10)
+    # No suptitle (the paper caption describes the figure); legend below the panels, as in the curves figure.
+    fig.legend(handles, names, loc="outside lower center", ncol=3, frameon=False, fontsize=10)
     for ext in ("png", "pdf"):
         fig.savefig(out / f"{name}.{ext}", dpi=200, facecolor="white")
     plt.close(fig)
