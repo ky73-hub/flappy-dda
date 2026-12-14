@@ -61,9 +61,7 @@ hand-written rule?} The game is a Flappy Bird-style side-scroller, in which a bi
 between moving pipes. The player is a Deep Q-Network (DQN)~\cite{mnih2015dqn}. The difficulty controller is a
 tabular Q-learner: it keeps a small table that scores each choice of level in each situation and updates the
 scores from rewards, choosing Easy, Medium or Hard (Fig.~\ref{fig:system}). Difficulty changes only two obstacle parameters, and all
-physics stays fixed. Every condition uses the same player, interaction budget and evaluation, and every player
-is tested on the same fixed Easy, Medium and Hard settings, so a controller cannot look good simply by
-choosing easier games for itself.
+physics stays fixed.
 
 The contribution is a controlled comparison rather than a new algorithm; Section~\ref{sec:related} states the
 gap it fills. The question matters beyond games: robots trained in simulation and educational software that
@@ -83,7 +81,7 @@ observes the player's results and picks the level of the next five training epis
 
 \textbf{Deep Q-learning.} DQN showed that a neural network can learn action values from game observations
 using experience replay and a target network~\cite{mnih2015dqn}; Double DQN reduces its overestimation
-bias~\cite{vanhasselt2016ddqn}. Our player uses both.
+bias~\cite{vanhasselt2016ddqn}.
 
 \textbf{Difficulty and curricula.} Hunicke argued for adjusting a game's challenge to the
 player~\cite{hunicke2005dda}. Curriculum learning showed that the order and difficulty of training examples
@@ -152,13 +150,11 @@ flap\}. Training uses Double DQN targets~\cite{vanhasselt2016ddqn}, Huber loss, 
 $10^{-4}$), gradient clipping at 1.0, discount 0.99 per decision, batch size 64, one gradient update per
 decision and a target-network sync every 500 decisions. The agent decides every two frames (the action on the
 first frame, a no-op on the second, so a flap remains one impulse). Exploration $\epsilon$ decays linearly from
-1 to 0.01 over 100k frames, and random actions flap only 10\% of the time. The budget is one million game
-frames per run, counted in frames so that every condition receives the same interaction.
+1 to 0.01 over 100k frames, and random actions flap only 10\% of the time.
 
 \subsection{Difficulty controllers}
 
-All controllers share one interface: they choose the level for the next training episode and observe its
-result. The adaptive controllers decide once per window of five training episodes, using the window's mean
+The adaptive controllers decide once per window of five training episodes, using the window's mean
 pipes cleared; every run starts on Easy, and difficulty never changes during an episode. Both adaptive
 controllers aim at the same target band of $[2, 8]$ pipes per episode.
 \begin{enumerate}
@@ -229,8 +225,7 @@ the mean pipes cleared by its last five checkpoints (900k--1M frames), each play
 seeds per level and capped at 100 pipes: 500 episodes per run and level. We report the mean over seeds with a
 95\% $t$-interval and compare each condition with fixed Medium by a two-sided exact permutation test over all
 252 relabellings of the ten runs; with five seeds per group the smallest attainable $p$ is 0.008. Many metrics
-are compared, so $p$-values are descriptive. Training is deterministic given the seed: re-running a
-configuration reproduces its logs exactly. Training runs on CPU only: one run takes about 40 minutes on one
+are compared, so $p$-values are descriptive. Training runs on CPU only: one run takes about 40 minutes on one
 thread of an Intel i5-1135G7 laptop processor, with eight runs in parallel. After seeing these results we added a \emph{fixed Hard} condition
 (five seeds), seeds 5--9 of the main conditions as a replication, four follow-up controllers
 (Section~\ref{sec:followup}) and a harder target (Section~\ref{sec:veryhard}); these are reported separately.
@@ -269,8 +264,7 @@ evaluations per run; mean of five runs with a 95\% CI band).}
 
 \textbf{In brief.} Training on several levels made players far better on levels a fixed-Medium player never
 practised, but no controller produced a better player on Medium, the level that matters most, and choosing
-levels adaptively did no better than choosing them at random. The paragraphs below give the evidence;
-Section~\ref{sec:discussion} explains why.
+levels adaptively did no better than choosing them at random.
 
 \subsection{Main comparison}
 
@@ -301,10 +295,8 @@ score (Easy $p=0.10$, Medium $p=0.87$, Hard $p=0.60$). Removing the switch penal
 
 \textbf{What the controller learned.} Fig.~\ref{fig:decisions} pools every decision of each controller. The
 rule always moves in the intended direction. The Q-learning controller learned to \emph{raise} the difficulty:
-after Easy windows above the band it moved up 93\% of the time, and every seed did so at least 90\% of the
-time. It mostly did not learn to \emph{lower} it: after failing on Medium it backed off only 4\% of the time
-(rule: 100\%), and after failing on Hard 38\%; after Medium windows above the band it moved \emph{easier} 46\%
-of the time. The cause is the zero-initialised table combined with the switch penalty: while nothing is in the
+after Easy windows above the band it moved up 93\% of the time. It mostly did not learn to \emph{lower} it: after failing on Medium it backed off only 4\% of the time
+(rule: 100\%), and after failing on Hard 38\%. The cause is the zero-initialised table combined with the switch penalty: while nothing is in the
 band, staying (reward 0) beats paying 0.1 to switch. Across seeds the final greedy policies agree with the
 per-state majority in 65\% of states, only slightly above the 56--59\% expected by chance.
 
@@ -343,8 +335,6 @@ anticorrelated (lag-1 $r\approx-0.4$): it chased noise.
 
 \textbf{What is new in these results.} Automatic curricula aim to beat uniform task
 sampling~\cite{graves2017acl,matiisen2017tscl}; here a random choice of level matched every adaptive teacher.
-The decision analysis (Fig.~\ref{fig:decisions}) also shows \emph{why} the learned teacher fell short, which
-final scores alone would hide; Section~\ref{sec:discussion} explains both findings.
 
 \begin{table}[t]
 \centering
@@ -373,7 +363,7 @@ Hard's 550~px spacing, so that skills can carry over between them: L1 300~px, L2
 200~px (``Very Hard'', the target). The exact oracle found a 200~px gap winnable on 29 of 30 seeds. In a pilot
 with four seeds, fixed training learned a 220~px gap directly (10--19 pipes) but not a 200~px gap (0--8), so
 200~px became the target; the 200~px pilot runs are fixed seeds 0--3. We compared fixed Very Hard training,
-the rule, the Q-learning controller and random levels, ten seeds each (seeds 5--9 run after seeds 0--4), with
+the rule, the Q-learning controller and random levels, ten seeds each, with
 the same budget, band and held-out evaluation (Table~\ref{tab:veryhard}, Fig.~\ref{fig:veryhard}).
 \begin{itemize}
 \item The rule raised the mean Very Hard score from 7.5 to 11.6 pipes, but the difference is not significant
@@ -436,13 +426,9 @@ Hard) without \emph{deepening} it. Even with a target that could not be learned 
 
 \textbf{How the design shaped the results.}
 (i)~A curriculum is expected to help most when the target is too hard to learn directly, but a DQN learns Medium from scratch
-(10 pipes by about 325k frames), so starting on Easy only delayed Medium practice. When we made the target
-too hard to learn directly, the rule's ladder raised the mean target score by about half, with large variation
-between seeds: it helped in runs that climbed to the target early and stayed, and not in runs that got there
-late.
-(ii)~The DQN's skill is specific to the levels it practises: Medium-only players fail on wider gaps, and
-players trained only on Hard cannot play the easier levels at all. With so little transfer, a curriculum mostly
-divides practice time between levels; the adaptive controllers, which spent 2--12\% of training on Hard, never
+(10 pipes by about 325k frames), so starting on Easy only delayed Medium practice.
+(ii)~The DQN's skill is specific to the levels it practises, so a curriculum mostly divides practice time
+between levels; the adaptive controllers, which spent 2--12\% of training on Hard, never
 practised it enough.
 (iii)~The teacher's problem is small, short and non-stationary: about 400 decisions per run, from noisy
 five-episode averages, while the player keeps changing. Its policies are barely more consistent than chance,
